@@ -41,7 +41,6 @@ import { DEFAULT_API_URL, createPipelexApiClient } from "../capabilities/shared.
 import type { ApiConfig } from "../capabilities/shared.js";
 import { errorMessage } from "../capabilities/workspace-boundary.js";
 import {
-  LOGIN_COMMAND,
   PIPELEX_API_KEY_PREFIX,
   RELATIVE_HOME_SENTENCE,
   apiOrigin,
@@ -50,6 +49,7 @@ import {
   fileBranchBaseUrl,
   hostOnlyHttpUrl,
   isWellFormedApiKey,
+  loginCommand,
   readHomeEnv,
   saveApiKeyToHomeEnv,
 } from "../credentials.js";
@@ -68,8 +68,10 @@ export const DEFAULT_APP_URL = "https://app.pipelex.com";
 /** The app's page that mints a key for a command-line login. */
 export const CLI_AUTH_PATH = "/auth/cli";
 
-/** The command for a machine whose browser cannot reach the listener. */
-export const PASTE_COMMAND = `${LOGIN_COMMAND} --paste`;
+/** The command for a machine whose browser cannot reach the listener, with the platform's `npx`. */
+export function pasteCommand(platform: NodeJS.Platform = process.platform): string {
+  return `${loginCommand(platform)} --paste`;
+}
 
 /**
  * The most a key label holds once trimmed: the app's `/auth/cli` takes the
@@ -86,31 +88,34 @@ export const EXIT_NOT_SAVED = 1;
 export const EXIT_USAGE = 2;
 export const EXIT_INTERRUPTED = 130;
 
-export const LOGIN_USAGE = [
-  `Usage: ${LOGIN_COMMAND} [--label <name> | --paste]`,
-  "",
-  "Get a Pipelex API key and save it as PIPELEX_API_KEY in ~/.pipelex/.env, or in the .env",
-  "of PIPELEX_HOME when that is set, where the workshop reads it whenever its host passes",
-  "no key, and where the pipelex CLI reads it too.",
-  "",
-  "  (no option)     Sign in through the browser and confirm the key on the page, which",
-  "                  creates a new key and hands it back to this command.",
-  "  --label <name>  Sign in through the browser for the key of that label: the page",
-  "                  replaces your key of that label in the active organization, which",
-  "                  stops working, or creates one when you hold none, so repeated logins",
-  `                  keep one key. Trimmed, 1 to ${KEY_LABEL_MAX} characters, no control characters;`,
-  "                  write --label=<name> for one that starts with -.",
-  "  --paste         Paste a key created in the Pipelex app instead, for a machine whose",
-  "                  browser cannot reach this one (over SSH, in a container).",
-  "  --help          Show this help.",
-  "",
-  "The key is checked against PIPELEX_BASE_URL, else the one saved in the same file, else",
-  `${DEFAULT_API_URL}. A PIPELEX_BASE_URL set here that the file does not already give is`,
-  "saved beside the key, so a host that does not pass this shell's environment sends the",
-  `key to the same API. PIPELEX_APP_URL names another Pipelex app, ${DEFAULT_APP_URL}`,
-  "by default.",
-  "",
-].join("\n");
+/** The help text, naming the command with the platform's `npx`. */
+export function loginUsage(platform: NodeJS.Platform = process.platform): string {
+  return [
+    `Usage: ${loginCommand(platform)} [--label <name> | --paste]`,
+    "",
+    "Get a Pipelex API key and save it as PIPELEX_API_KEY in ~/.pipelex/.env, or in the .env",
+    "of PIPELEX_HOME when that is set, where the workshop reads it whenever its host passes",
+    "no key, and where the pipelex CLI reads it too.",
+    "",
+    "  (no option)     Sign in through the browser and confirm the key on the page, which",
+    "                  creates a new key and hands it back to this command.",
+    "  --label <name>  Sign in through the browser for the key of that label: the page",
+    "                  replaces your key of that label in the active organization, which",
+    "                  stops working, or creates one when you hold none, so repeated logins",
+    `                  keep one key. Trimmed, 1 to ${KEY_LABEL_MAX} characters, no control characters;`,
+    "                  write --label=<name> for one that starts with -.",
+    "  --paste         Paste a key created in the Pipelex app instead, for a machine whose",
+    "                  browser cannot reach this one (over SSH, in a container).",
+    "  --help          Show this help.",
+    "",
+    "The key is checked against PIPELEX_BASE_URL, else the one saved in the same file, else",
+    `${DEFAULT_API_URL}. A PIPELEX_BASE_URL set here that the file does not already give is`,
+    "saved beside the key, so a host that does not pass this shell's environment sends the",
+    `key to the same API. PIPELEX_APP_URL names another Pipelex app, ${DEFAULT_APP_URL}`,
+    "by default.",
+    "",
+  ].join("\n");
+}
 
 /** The variables that say a graphical session is running, which `xdg-open` needs to open a browser. */
 export interface DisplayEnv {
@@ -268,11 +273,11 @@ export async function runLoginCommand(
   const stderr = deps.stderr ?? ((text: string) => void process.stderr.write(text));
   const parsed = parseLoginArgs(args);
   if (parsed.kind === "usage_error") {
-    stderr(`${parsed.message}\n\n${LOGIN_USAGE}`);
+    stderr(`${parsed.message}\n\n${loginUsage()}`);
     return EXIT_USAGE;
   }
   if (parsed.kind === "help") {
-    stdout(LOGIN_USAGE);
+    stdout(loginUsage());
     return EXIT_SAVED;
   }
   return runLogin({ paste: parsed.paste, label: parsed.label }, deps, stdout, stderr);
@@ -346,7 +351,7 @@ async function browserKey(
     listener = await (deps.openListener ?? openLoopbackListener)();
   } catch (err) {
     context.err(
-      `The login could not listen on 127.0.0.1 for the browser: ${errorMessage(err)}. Run \`${PASTE_COMMAND}\` instead. Nothing was saved.`,
+      `The login could not listen on 127.0.0.1 for the browser: ${errorMessage(err)}. Run \`${pasteCommand()}\` instead. Nothing was saved.`,
     );
     return { status: "none", exitCode: EXIT_NOT_SAVED };
   }
@@ -363,7 +368,7 @@ async function browserKey(
     context.out("Opening your browser to sign in to Pipelex…");
     // The link comes first, so a machine where nothing opens still has a way through.
     context.out(
-      `If it does not open, visit: ${url} (over SSH or in a container, run \`${PASTE_COMMAND}\` instead)`,
+      `If it does not open, visit: ${url} (over SSH or in a container, run \`${pasteCommand()}\` instead)`,
     );
     // The page mints nothing until the user clicks, so a login that seems
     // stuck on the page says what it waits for.
@@ -381,7 +386,7 @@ async function browserKey(
     }
     if (!opened) {
       context.err(
-        `No browser could be opened here. Open the link above in a browser on this machine, or press Ctrl-C and run \`${PASTE_COMMAND}\`.`,
+        `No browser could be opened here. Open the link above in a browser on this machine, or press Ctrl-C and run \`${pasteCommand()}\`.`,
       );
     }
     context.out(`Waiting up to ${seconds} seconds for the key…`);
@@ -400,7 +405,7 @@ async function browserKey(
         : `If you signed in and confirmed the key, the page may have created or replaced one that never reached this login: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${appOrigin}).`,
     );
     context.err(
-      `${capitalized(runAgainClause(context, "browser"))}, or create a key on the Developer page of the Pipelex app (${appOrigin}) and run \`${PASTE_COMMAND}\`.`,
+      `${capitalized(runAgainClause(context, "browser"))}, or create a key on the Developer page of the Pipelex app (${appOrigin}) and run \`${pasteCommand()}\`.`,
     );
     return { status: "none", exitCode: EXIT_NOT_SAVED };
   }
@@ -423,7 +428,7 @@ async function pasteKey(
 ): Promise<ReceivedKey> {
   const notATerminal = (): ReceivedKey => {
     context.err(
-      `--paste reads the key without showing it, which needs a terminal, and standard input is not one here, as under Claude Code's \`!\`. Run \`${PASTE_COMMAND}\` in a terminal, or run \`${LOGIN_COMMAND}\` to sign in through the browser. Nothing was saved.`,
+      `--paste reads the key without showing it, which needs a terminal, and standard input is not one here, as under Claude Code's \`!\`. Run \`${pasteCommand()}\` in a terminal, or run \`${loginCommand()}\` to sign in through the browser. Nothing was saved.`,
     );
     return { status: "none", exitCode: EXIT_NOT_SAVED };
   };
@@ -700,10 +705,10 @@ function reportUnwritable(
  * no one shell could take unquoted.
  */
 function runAgainClause(context: LoginContext, source: KeySourceKind): string {
-  if (source === "paste") return `run \`${PASTE_COMMAND}\` again`;
+  if (source === "paste") return `run \`${pasteCommand()}\` again`;
   return context.label === undefined
-    ? `run \`${LOGIN_COMMAND}\` again`
-    : `run \`${LOGIN_COMMAND}\` again with the same \`--label\``;
+    ? `run \`${loginCommand()}\` again`
+    : `run \`${loginCommand()}\` again with the same \`--label\``;
 }
 
 function capitalized(clause: string): string {
