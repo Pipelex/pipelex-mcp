@@ -48,8 +48,25 @@ import { parseEnv } from "node:util";
 import { DEFAULT_API_URL } from "./capabilities/shared.js";
 import type { ApiNotes } from "./capabilities/shared.js";
 
-/** The command a user runs to save a key, in the one spelling every text gives it. */
-export const LOGIN_COMMAND = "npx -y @pipelex/mcp@latest login";
+/**
+ * The `npx` a person types on a platform: `npx.cmd` on Windows, `npx`
+ * elsewhere. Windows PowerShell 5.1, under the execution policy Windows ships
+ * with or one an IT department pins, refuses to run a typed `npx` because it
+ * resolves to the `npx.ps1` script, while `npx.cmd` runs there, in PowerShell 7
+ * and in `cmd` alike. Read at each call, so a text names the platform the
+ * workshop runs on, the person's own machine.
+ */
+export function npxCommand(platform: NodeJS.Platform = process.platform): string {
+  return platform === "win32" ? "npx.cmd" : "npx";
+}
+
+/**
+ * The command a user runs to save a key, in the one spelling every text gives
+ * it, `@latest` included, with the platform's {@link npxCommand}.
+ */
+export function loginCommand(platform: NodeJS.Platform = process.platform): string {
+  return `${npxCommand(platform)} -y @pipelex/mcp@latest login`;
+}
 
 /** The home directory's name under the user's home, when `PIPELEX_HOME` is not set. */
 export const HOME_DIR_NAME = ".pipelex";
@@ -260,16 +277,18 @@ export function credentialsResolver(
 
 // ── the notes ───────────────────────────────────────────────────────
 
-const LOGIN_CLAUSE = `run \`${LOGIN_COMMAND}\` in a terminal`;
+function loginClause(): string {
+  return `run \`${loginCommand()}\` in a terminal`;
+}
 
 const HOST_CONFIG_CLAUSE = "set PIPELEX_API_KEY in the host's configuration";
 
 function hostKeyNote(baseUrl: string): string {
-  return `The PIPELEX_API_KEY the host passes was refused by ${apiOrigin(baseUrl)}. Replace it in the host's configuration, or remove it there and ${LOGIN_CLAUSE} to use a saved key instead.`;
+  return `The PIPELEX_API_KEY the host passes was refused by ${apiOrigin(baseUrl)}. Replace it in the host's configuration, or remove it there and ${loginClause()} to use a saved key instead.`;
 }
 
 function fileKeyNote(file: string, baseUrl: string): string {
-  return `The key saved in \`${file}\` was refused by ${apiOrigin(baseUrl)}. Run \`${LOGIN_COMMAND}\` again in a terminal to save a new one, or ${HOST_CONFIG_CLAUSE}.`;
+  return `The key saved in \`${file}\` was refused by ${apiOrigin(baseUrl)}. Run \`${loginCommand()}\` again in a terminal to save a new one, or ${HOST_CONFIG_CLAUSE}.`;
 }
 
 /**
@@ -299,10 +318,10 @@ function environmentBaseUrlNote(env: CredentialsEnv, baseUrl: string): string {
 
 function noKeyNote(read: HomeEnvRead, homedir: () => string): string {
   return read.status === "relative_home"
-    ? `No Pipelex API key is set: the host passes none, and no saved key is read, because ${RELATIVE_HOME_SENTENCE} Fix PIPELEX_HOME and ${LOGIN_CLAUSE}, or ${HOST_CONFIG_CLAUSE}.`
+    ? `No Pipelex API key is set: the host passes none, and no saved key is read, because ${RELATIVE_HOME_SENTENCE} Fix PIPELEX_HOME and ${loginClause()}, or ${HOST_CONFIG_CLAUSE}.`
     : read.status === "unreadable"
-      ? `No Pipelex API key is set: the host passes none, and \`${displayPath(read.file, homedir)}\` could not be read. Make it a file you can read and ${LOGIN_CLAUSE}, or ${HOST_CONFIG_CLAUSE}.`
-      : `No Pipelex API key is set: the host passes none, and none is saved in \`${displayPath(read.file, homedir)}\`. To save one there, ${LOGIN_CLAUSE}, or ${HOST_CONFIG_CLAUSE}.`;
+      ? `No Pipelex API key is set: the host passes none, and \`${displayPath(read.file, homedir)}\` could not be read. Make it a file you can read and ${loginClause()}, or ${HOST_CONFIG_CLAUSE}.`
+      : `No Pipelex API key is set: the host passes none, and none is saved in \`${displayPath(read.file, homedir)}\`. To save one there, ${loginClause()}, or ${HOST_CONFIG_CLAUSE}.`;
 }
 
 /**

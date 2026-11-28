@@ -2,6 +2,12 @@
 
 This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the Pipelex plugin runs.
 
+## [0.29.1] - 2026-11-28
+
+### Fixed
+
+- **The login's command on Windows**: when the workshop runs on Windows, every text that names the login spells it `npx.cmd -y @pipelex/mcp@latest login`, and `npx.cmd -y @pipelex/mcp@latest login --paste` for a machine whose browser cannot reach it: the login's usage and hints, and the notes a tool call adds when its key is missing or refused. Windows PowerShell 5.1 under its default execution policy refuses a typed `npx`, so the hints used to fail the same way a typed login did; other platforms keep `npx`.
+
 ## [0.29.0] - 2026-11-16
 
 ### Added
