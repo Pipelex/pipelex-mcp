@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_API_URL, createPipelexApiClient } from "./capabilities/shared.js";
 import {
-  LOGIN_COMMAND,
   MAX_HOME_ENV_BYTES,
   RELATIVE_HOME_SENTENCE,
   apiOrigin,
@@ -17,6 +16,8 @@ import {
   displayPath,
   hostOnlyHttpUrl,
   isWellFormedApiKey,
+  loginCommand,
+  npxCommand,
   readHomeEnv,
   resolvePipelexHome,
   resolveWorkshopCredentials,
@@ -33,6 +34,21 @@ async function makeTempDir(): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-credentials-"));
   tempDirs.push(dir);
   return dir;
+}
+
+/**
+ * Run `fn` with `process.platform` reading `platform`, as the notes read it at
+ * each call, and put the real one back after.
+ */
+async function onPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>): Promise<T> {
+  const real = Object.getOwnPropertyDescriptor(process, "platform");
+  if (real === undefined) throw new Error("process.platform has no descriptor");
+  Object.defineProperty(process, "platform", { ...real, value: platform });
+  try {
+    return await fn();
+  } finally {
+    Object.defineProperty(process, "platform", real);
+  }
 }
 
 /** A home directory whose `.env` holds `content`. */
@@ -246,7 +262,7 @@ describe("resolveWorkshopCredentials", () => {
     expect(credentials.apiKey).toBeUndefined();
     expect(credentials.baseUrl).toBe(DEFAULT_API_URL);
     expect(credentials.notes.apiKey).toContain(RELATIVE_HOME_SENTENCE);
-    expect(credentials.notes.apiKey).toContain(`\`${LOGIN_COMMAND}\``);
+    expect(credentials.notes.apiKey).toContain(`\`${loginCommand()}\``);
   });
 
   it("says no key is set, names the file and the login, when there is no file", async () => {
@@ -257,7 +273,7 @@ describe("resolveWorkshopCredentials", () => {
     expect(credentials.source).toBe("none");
     expect(credentials.apiKey).toBeUndefined();
     expect(credentials.notes.apiKey).toBe(
-      `No Pipelex API key is set: the host passes none, and none is saved in \`${path.join("~", ".pipelex", ".env")}\`. To save one there, run \`npx -y @pipelex/mcp@latest login\` in a terminal, or set PIPELEX_API_KEY in the host's configuration.`,
+      `No Pipelex API key is set: the host passes none, and none is saved in \`${path.join("~", ".pipelex", ".env")}\`. To save one there, run \`${loginCommand()}\` in a terminal, or set PIPELEX_API_KEY in the host's configuration.`,
     );
   });
 
@@ -279,7 +295,7 @@ describe("resolveWorkshopCredentials", () => {
       expect(credentials.source, home).toBe("none");
       expect(credentials.apiKey, home).toBeUndefined();
       expect(credentials.notes.apiKey, home).toContain("could not be read");
-      expect(credentials.notes.apiKey, home).toContain(`\`${LOGIN_COMMAND}\``);
+      expect(credentials.notes.apiKey, home).toContain(`\`${loginCommand()}\``);
     }
   });
 
@@ -325,7 +341,8 @@ describe("the auth texture", () => {
     // A copy of the package cached before `login` existed ignores its
     // arguments and starts the stdio server, which waits silently: `@latest`
     // is what keeps the command from looking like a hung login.
-    expect(LOGIN_COMMAND).toBe("npx -y @pipelex/mcp@latest login");
+    expect(loginCommand("darwin")).toBe("npx -y @pipelex/mcp@latest login");
+    expect(loginCommand("linux")).toBe("npx -y @pipelex/mcp@latest login");
 
     const unreadable = await makeTempDir();
     await fs.mkdir(path.join(unreadable, ".env"));
@@ -343,7 +360,41 @@ describe("the auth texture", () => {
 
     expect(notes).toHaveLength(5);
     for (const note of notes) {
-      expect(note).toContain("`npx -y @pipelex/mcp@latest login`");
+      expect(note).toContain(`\`${loginCommand()}\``);
+    }
+  });
+
+  it("spells npx as npx.cmd on Windows, which Windows PowerShell 5.1 runs where it refuses npx.ps1", () => {
+    expect(npxCommand("win32")).toBe("npx.cmd");
+    expect(loginCommand("win32")).toBe("npx.cmd -y @pipelex/mcp@latest login");
+    for (const platform of ["darwin", "linux", "freebsd"] as const) {
+      expect(npxCommand(platform), platform).toBe("npx");
+    }
+    // The default is the platform the workshop runs on, read at each call.
+    expect(loginCommand()).toBe(loginCommand(process.platform));
+  });
+
+  it("names the Windows spelling in every note when the workshop runs on Windows", async () => {
+    const unreadable = await makeTempDir();
+    await fs.mkdir(path.join(unreadable, ".env"));
+    const missing = await makeTempDir();
+    const saved = await homeWith("PIPELEX_API_KEY=plx_sk_saved\n");
+    const realPlatform = process.platform;
+
+    const notes = await onPlatform("win32", async () =>
+      [
+        await resolveWorkshopCredentials({ PIPELEX_HOME: missing }),
+        await resolveWorkshopCredentials({ PIPELEX_HOME: unreadable }),
+        await resolveWorkshopCredentials({ PIPELEX_HOME: "relative/home" }),
+        await resolveWorkshopCredentials({ PIPELEX_API_KEY: "plx_sk_host" }),
+        await resolveWorkshopCredentials({ PIPELEX_HOME: saved }),
+      ].map((credentials) => credentials.notes.apiKey),
+    );
+
+    expect(process.platform).toBe(realPlatform);
+    expect(notes).toHaveLength(5);
+    for (const note of notes) {
+      expect(note).toContain("`npx.cmd -y @pipelex/mcp@latest login`");
     }
   });
 
@@ -360,10 +411,10 @@ describe("the auth texture", () => {
     );
 
     expect(host.notes.apiKey).toBe(
-      "The PIPELEX_API_KEY the host passes was refused by https://api-dev.pipelex.com. Replace it in the host's configuration, or remove it there and run `npx -y @pipelex/mcp@latest login` in a terminal to use a saved key instead.",
+      `The PIPELEX_API_KEY the host passes was refused by https://api-dev.pipelex.com. Replace it in the host's configuration, or remove it there and run \`${loginCommand()}\` in a terminal to use a saved key instead.`,
     );
     expect(file.notes.apiKey).toBe(
-      `The key saved in \`${path.join(home, ".env")}\` was refused by https://api.pipelex.com. Run \`npx -y @pipelex/mcp@latest login\` again in a terminal to save a new one, or set PIPELEX_API_KEY in the host's configuration.`,
+      `The key saved in \`${path.join(home, ".env")}\` was refused by https://api.pipelex.com. Run \`${loginCommand()}\` again in a terminal to save a new one, or set PIPELEX_API_KEY in the host's configuration.`,
     );
     for (const { notes } of [host, file]) {
       expect(notes.apiKey).not.toContain("secret");

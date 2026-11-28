@@ -12,7 +12,7 @@ import {
 } from "@pipelex/sdk";
 import type { CodegenRequest, CodegenResponse, CodegenValidReport } from "@pipelex/sdk";
 
-import { resolveWorkshopCredentials } from "../credentials.js";
+import { loginCommand, resolveWorkshopCredentials } from "../credentials.js";
 import { recordedTsZodReport } from "./codegen-fixture.js";
 import {
   CODEGEN_CONTENT_CAP,
@@ -719,7 +719,7 @@ describe("generateMthdsCode problems", () => {
       );
       expect(result.summary, credentials.source).toContain(credentials.notes.apiKey);
       expect(result.summary, credentials.source).toContain(credentials.notes.baseUrl);
-      expect(result.summary, credentials.source).toContain("`npx -y @pipelex/mcp@latest login`");
+      expect(result.summary, credentials.source).toContain(`\`${loginCommand()}\``);
     }
   });
 

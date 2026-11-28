@@ -14,8 +14,8 @@ import { z } from "zod";
 import type { ApiConfig } from "../capabilities/shared.js";
 import { DEFAULT_API_URL } from "../capabilities/shared.js";
 import {
-  LOGIN_COMMAND,
   RELATIVE_HOME_SENTENCE,
+  loginCommand,
   resolveWorkshopCredentials,
 } from "../credentials.js";
 import {
@@ -24,13 +24,13 @@ import {
   EXIT_NOT_SAVED,
   EXIT_SAVED,
   EXIT_USAGE,
-  LOGIN_USAGE,
-  PASTE_COMMAND,
   browserOpenerCommand,
   checkApiKey,
   cliAuthUrl,
+  loginUsage,
   parseKeyLabel,
   parseLoginArgs,
+  pasteCommand,
   platformBrowserOpener,
   resolveAppOrigin,
   runLoginCommand,
@@ -309,13 +309,64 @@ describe("parseKeyLabel", () => {
   });
 });
 
+/**
+ * Run `fn` with `process.platform` reading `platform`, as the login's texts
+ * read it at each call, and put the real one back after.
+ */
+async function onPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>): Promise<T> {
+  const real = Object.getOwnPropertyDescriptor(process, "platform");
+  if (real === undefined) throw new Error("process.platform has no descriptor");
+  Object.defineProperty(process, "platform", { ...real, value: platform });
+  try {
+    return await fn();
+  } finally {
+    Object.defineProperty(process, "platform", real);
+  }
+}
+
+describe("the login's commands by platform", () => {
+  it("spells npx as npx.cmd on Windows, in the paste command and the usage", () => {
+    expect(pasteCommand("win32")).toBe("npx.cmd -y @pipelex/mcp@latest login --paste");
+    expect(pasteCommand("linux")).toBe("npx -y @pipelex/mcp@latest login --paste");
+    expect(pasteCommand("darwin")).toBe("npx -y @pipelex/mcp@latest login --paste");
+    expect(loginUsage("win32").split("\n")[0]).toBe(
+      "Usage: npx.cmd -y @pipelex/mcp@latest login [--label <name> | --paste]",
+    );
+    expect(loginUsage("linux").split("\n")[0]).toBe(
+      "Usage: npx -y @pipelex/mcp@latest login [--label <name> | --paste]",
+    );
+  });
+
+  it("names the Windows spelling in what a login run prints on Windows", async () => {
+    const browser = browserSending(KEY, { opened: false });
+    const realPlatform = process.platform;
+
+    const [run, help] = await onPlatform("win32", async () => [
+      await login([], {
+        env: { PIPELEX_HOME: await makeHome() },
+        openBrowser: browser,
+        createClient: fakeClient().createClient,
+      }),
+      await login(["--help"], { env: { PIPELEX_HOME: await makeHome() } }),
+    ]);
+
+    expect(process.platform).toBe(realPlatform);
+    expect(run.code).toBe(EXIT_SAVED);
+    expect(run.stdout).toContain("run `npx.cmd -y @pipelex/mcp@latest login --paste` instead");
+    expect(run.stderr).toContain(
+      "press Ctrl-C and run `npx.cmd -y @pipelex/mcp@latest login --paste`.",
+    );
+    expect(help.stdout).toBe(loginUsage("win32"));
+  });
+});
+
 describe("runLoginCommand's arguments", () => {
   it("prints the usage on standard output for --help, and saves nothing", async () => {
     const home = await makeHome();
     const run = await login(["--help"], { env: { PIPELEX_HOME: home } });
 
-    expect(run).toEqual({ code: EXIT_SAVED, stdout: LOGIN_USAGE, stderr: "" });
-    expect(LOGIN_USAGE).toContain(LOGIN_COMMAND);
+    expect(run).toEqual({ code: EXIT_SAVED, stdout: loginUsage(), stderr: "" });
+    expect(loginUsage()).toContain(loginCommand());
     expect(await savedFile(home)).toBeUndefined();
   });
 
@@ -325,7 +376,7 @@ describe("runLoginCommand's arguments", () => {
 
     expect(run.code).toBe(EXIT_USAGE);
     expect(run.stdout).toBe("");
-    expect(run.stderr).toBe(`Unknown option for login: --paset.\n\n${LOGIN_USAGE}`);
+    expect(run.stderr).toBe(`Unknown option for login: --paset.\n\n${loginUsage()}`);
     expect(openListener).not.toHaveBeenCalled();
   });
 
@@ -344,7 +395,7 @@ describe("runLoginCommand's arguments", () => {
     expect(run.code).toBe(EXIT_USAGE);
     expect(run.stdout).toBe("");
     expect(run.stderr).toMatch(/^The key label .*\n\n/);
-    expect(run.stderr.endsWith(LOGIN_USAGE)).toBe(true);
+    expect(run.stderr.endsWith(loginUsage())).toBe(true);
     expect(openListener).not.toHaveBeenCalled();
     expect(openBrowser).not.toHaveBeenCalled();
     expect(await savedFile(home)).toBeUndefined();
@@ -437,7 +488,7 @@ describe("the browser login", () => {
       `If you signed in and confirmed the key, the page may have created or replaced one that never reached this login: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
     );
     expect(timedOut.stderr).toContain(
-      `Run \`${LOGIN_COMMAND}\` again with the same \`--label\`, or create a key on the Developer page of the Pipelex app (${DEFAULT_APP_URL}) and run \`${PASTE_COMMAND}\`.`,
+      `Run \`${loginCommand()}\` again with the same \`--label\`, or create a key on the Developer page of the Pipelex app (${DEFAULT_APP_URL}) and run \`${pasteCommand()}\`.`,
     );
 
     const refusedHome = await makeHome();
@@ -454,7 +505,7 @@ describe("the browser login", () => {
       `The key this login received went unused: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
     );
     expect(refused.stderr).toContain(
-      `then run \`${LOGIN_COMMAND}\` again with the same \`--label\`.`,
+      `then run \`${loginCommand()}\` again with the same \`--label\`.`,
     );
     expect(await savedFile(refusedHome)).toBeUndefined();
     expectNoKeyIn(refused, KEY);
@@ -532,10 +583,10 @@ describe("the browser login", () => {
     });
 
     expect(run.stdout).toContain(
-      `If it does not open, visit: ${browser.urls[0]} (over SSH or in a container, run \`${PASTE_COMMAND}\` instead)`,
+      `If it does not open, visit: ${browser.urls[0]} (over SSH or in a container, run \`${pasteCommand()}\` instead)`,
     );
     expect(run.stderr).toContain(
-      `No browser could be opened here. Open the link above in a browser on this machine, or press Ctrl-C and run \`${PASTE_COMMAND}\`.`,
+      `No browser could be opened here. Open the link above in a browser on this machine, or press Ctrl-C and run \`${pasteCommand()}\`.`,
     );
     expect(run.code).toBe(EXIT_SAVED);
   });
@@ -556,7 +607,7 @@ describe("the browser login", () => {
     expect(run.stderr).toContain(
       `If you signed in and confirmed the key, the page may have created one that never reached this login: it went unused, so revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
     );
-    expect(run.stderr).toContain(`\`${PASTE_COMMAND}\``);
+    expect(run.stderr).toContain(`\`${pasteCommand()}\``);
     expect(await savedFile(home)).toBeUndefined();
   });
 
@@ -789,7 +840,7 @@ describe("the browser login", () => {
 
       expect(run.code).toBe(EXIT_NOT_SAVED);
       expect(run.stderr).toBe(
-        `This shell's PIPELEX_BASE_URL would have to be saved beside the key in \`${path.join(home, ".env")}\`, and a .env file cannot hold it unquoted: it holds a #, a line break, enclosing quotes or a space at either end. Nothing was saved.\nFix or unset PIPELEX_BASE_URL in this shell, then run \`${LOGIN_COMMAND}\` again.\n`,
+        `This shell's PIPELEX_BASE_URL would have to be saved beside the key in \`${path.join(home, ".env")}\`, and a .env file cannot hold it unquoted: it holds a #, a line break, enclosing quotes or a space at either end. Nothing was saved.\nFix or unset PIPELEX_BASE_URL in this shell, then run \`${loginCommand()}\` again.\n`,
       );
       expect(openListener).not.toHaveBeenCalled();
       expect(await savedFile(home)).toBe("A=1\n");
@@ -807,7 +858,7 @@ describe("the browser login", () => {
 
         expect(run.code, baseUrl).toBe(EXIT_NOT_SAVED);
         expect(run.stderr, baseUrl).toBe(
-          `This shell's PIPELEX_BASE_URL is not a host-only http or https URL, such as ${DEFAULT_API_URL}, with no path, credentials, query or fragment, so the workshop could not use a key saved for it. Nothing was saved.\nFix or unset PIPELEX_BASE_URL in this shell, then run \`${LOGIN_COMMAND}\` again.\n`,
+          `This shell's PIPELEX_BASE_URL is not a host-only http or https URL, such as ${DEFAULT_API_URL}, with no path, credentials, query or fragment, so the workshop could not use a key saved for it. Nothing was saved.\nFix or unset PIPELEX_BASE_URL in this shell, then run \`${loginCommand()}\` again.\n`,
         );
         expect(openListener, baseUrl).not.toHaveBeenCalled();
         expect(await savedFile(home), baseUrl).toBeUndefined();
@@ -834,8 +885,8 @@ describe("the browser login", () => {
         );
         expect(run.stderr).toContain(
           "PIPELEX_BASE_URL" in env
-            ? `Fix or unset PIPELEX_BASE_URL in this shell, then run \`${PASTE_COMMAND}\` again.`
-            : `Fix or remove PIPELEX_BASE_URL in that file, then run \`${PASTE_COMMAND}\` again.`,
+            ? `Fix or unset PIPELEX_BASE_URL in this shell, then run \`${pasteCommand()}\` again.`
+            : `Fix or remove PIPELEX_BASE_URL in that file, then run \`${pasteCommand()}\` again.`,
         );
         expect(run.stdout).not.toContain("Paste a Pipelex API key");
         expect(openListener).not.toHaveBeenCalled();
@@ -908,7 +959,7 @@ describe("the browser login", () => {
         `The key could not be saved in \`${path.join(home, ".env")}\`: permission denied. Nothing was saved.`,
       );
       expect(run.stderr).toContain(
-        `The key this login received went unused: revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}). Fix that file, then run \`${LOGIN_COMMAND}\` again.`,
+        `The key this login received went unused: revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}). Fix that file, then run \`${loginCommand()}\` again.`,
       );
       expect(run.stdout).not.toContain("Logged in");
       expect(await savedFile(home)).toBeUndefined();
@@ -932,7 +983,7 @@ describe("the browser login", () => {
 
       expect(run.code).toBe(EXIT_NOT_SAVED);
       expect(run.stderr).toBe(
-        `A key cannot be saved in \`${path.join(home, ".env")}\`: permission denied. Nothing was saved.\nFix that file, then run \`${LOGIN_COMMAND}\` again.\n`,
+        `A key cannot be saved in \`${path.join(home, ".env")}\`: permission denied. Nothing was saved.\nFix that file, then run \`${loginCommand()}\` again.\n`,
       );
       expect(openListener).not.toHaveBeenCalled();
     },
@@ -978,7 +1029,7 @@ describe("the browser login", () => {
 
     expect(run.code).toBe(EXIT_NOT_SAVED);
     expect(run.stderr).toContain("could not listen on 127.0.0.1");
-    expect(run.stderr).toContain(`\`${PASTE_COMMAND}\``);
+    expect(run.stderr).toContain(`\`${pasteCommand()}\``);
   });
 });
 
@@ -1137,7 +1188,7 @@ describe("the pasted login", () => {
 
     expect(run.code).toBe(EXIT_NOT_SAVED);
     expect(run.stderr).toContain("needs a terminal");
-    expect(run.stderr).toContain(`\`${LOGIN_COMMAND}\``);
+    expect(run.stderr).toContain(`\`${loginCommand()}\``);
     expect(openListener).not.toHaveBeenCalled();
     expect(await savedFile(home)).toBeUndefined();
   });
@@ -1183,7 +1234,7 @@ describe("the pasted login", () => {
       `${DEFAULT_API_URL} refused the key (HTTP 401). Nothing was saved.`,
     );
     expect(run.stderr).not.toContain("went unused");
-    expect(run.stderr).toContain(`then run \`${PASTE_COMMAND}\` again.`);
+    expect(run.stderr).toContain(`then run \`${pasteCommand()}\` again.`);
     expect(await savedFile(home)).toBeUndefined();
     expectNoKeyIn(run, KEY);
   });
@@ -1201,7 +1252,7 @@ describe("the pasted login", () => {
 
     expect(run.code).toBe(EXIT_SAVED);
     expect(run.stderr).toContain(
-      `Could not check the key: ${DEFAULT_API_URL} could not be reached. It is saved anyway, in \`${path.join(home, ".env")}\` as PIPELEX_API_KEY: run \`${PASTE_COMMAND}\` again if a tool call refuses it.`,
+      `Could not check the key: ${DEFAULT_API_URL} could not be reached. It is saved anyway, in \`${path.join(home, ".env")}\` as PIPELEX_API_KEY: run \`${pasteCommand()}\` again if a tool call refuses it.`,
     );
     expect(await savedFile(home)).toBe(`PIPELEX_API_KEY=${KEY}\n`);
     expectNoKeyIn(run, KEY);
@@ -1248,7 +1299,7 @@ describe("the pasted login", () => {
 
       expect(run.code).toBe(EXIT_NOT_SAVED);
       expect(run.stderr).toContain(
-        `The key you pasted was not saved: fix that file, then run \`${PASTE_COMMAND}\` again.`,
+        `The key you pasted was not saved: fix that file, then run \`${pasteCommand()}\` again.`,
       );
       expectNoKeyIn(run, KEY);
     },

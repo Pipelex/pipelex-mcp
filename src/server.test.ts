@@ -27,7 +27,8 @@ import {
   sentencesAbout,
 } from "./shell-test-support.js";
 import pkg from "../package.json" with { type: "json" };
-import { LOGIN_USAGE } from "./login/command.js";
+import { loginCommand } from "./credentials.js";
+import { loginUsage } from "./login/command.js";
 import { LOCAL_SERVER_INFO, createLocalServer } from "./server.js";
 import * as localTools from "./tools.js";
 import { buildLocalToolContexts, localToolDefinitions } from "./tools.js";
@@ -702,7 +703,7 @@ describe("the entry point's login dispatch", () => {
   it("runs login --help and exits 0, starting no server", async () => {
     const run = await runEntryPoint(["login", "--help"]);
 
-    expect(run).toEqual({ code: 0, stdout: LOGIN_USAGE, stderr: "" });
+    expect(run).toEqual({ code: 0, stdout: loginUsage(), stderr: "" });
   }, 10_000);
 
   it("refuses a mistyped login option with the usage and a non-zero exit, instead of waiting on stdin", async () => {
@@ -710,7 +711,7 @@ describe("the entry point's login dispatch", () => {
 
     expect(run.code).toBe(2);
     expect(run.stdout).toBe("");
-    expect(run.stderr).toBe(`Unknown option for login: --paset.\n\n${LOGIN_USAGE}`);
+    expect(run.stderr).toBe(`Unknown option for login: --paset.\n\n${loginUsage()}`);
   }, 10_000);
 });
 
@@ -955,7 +956,7 @@ describe("the workshop's key, read on every call", () => {
         problem: { code: "auth.missing_credential" },
       });
       const [text] = keyless.content as { type: string; text: string }[];
-      expect(text?.text).toContain("`npx -y @pipelex/mcp@latest login`");
+      expect(text?.text).toContain(`\`${loginCommand()}\``);
 
       await fs.writeFile(path.join(home, ".env"), "PIPELEX_API_KEY=plx_sk_saved\n");
       const keyed = await client.callTool({ name: "mthds_list_methods", arguments: {} });
@@ -1002,7 +1003,7 @@ describe("the workshop's key, read on every call", () => {
         expect(text?.text.split("\n")[0], call.name).toBe(`## ${structured.problem.title}`);
         expect(text?.text, call.name).toContain("auth.missing_credential");
         expect(text?.text, call.name).toContain("No Pipelex API key is set");
-        expect(text?.text, call.name).toContain("`npx -y @pipelex/mcp@latest login`");
+        expect(text?.text, call.name).toContain(`\`${loginCommand()}\``);
         expect(text?.text, call.name).not.toMatch(/unreachable|misconfigured/);
       }
     } finally {
