@@ -64,10 +64,11 @@ Both doors are safe to reach for by the workflow's own guards: the publish step 
 Run in the worktree, in this order, before the commit:
 
 1. **`make check`** — `check-no-local-deps` first, then `npm run check` (eslint, `prettier --check`, the instruction and tool-text budgets, the tsup build, and `tsc`). `check-no-local-deps` fails when `@pipelex/mthds-ui` or `@pipelex/sdk` is a `file:`, `link:` or `portal:` link — what `make use-local` leaves behind — and the cure it names is `make use-npm`, because such a link does not resolve in a published tarball. Red blocks the release: fix the code, never loosen the target.
-2. **`make agent-test`** — the same hermetic Vitest suite as `make test`, run so an agent can afford to watch it: quiet unless it fails, with a heartbeat line while it runs.
-3. **`make check-publishable`** — the publish guard the merge's `npm publish` will run. A sprint pin still in `package.json` fails it here, before the release pull request opens, rather than in the release run after the merge; collapse the pin on `dev` first.
+2. **`make check-publishable`** — the publish guard the merge's `npm publish` will run. A sprint pin still in `package.json` fails it here, before the release pull request opens, rather than in the release run after the merge; collapse the pin on `dev` first.
 
-None rewrites a tracked file — `npm run check` only checks formatting, and what it builds lands in the gitignored `dist/`. CI runs `make all` (`clean check test`) instead, both on the pull request and again inside the release workflow's `guard` job, and the `clean` it starts with removes `dist/`, `coverage/` and the `*.tsbuildinfo` files: when the gates above are green and CI is not, `make all` is what reproduces CI here.
+None rewrites a tracked file — `npm run check` only checks formatting, and what it builds lands in the gitignored `dist/`.
+
+**The test suite is not a local gate.** In this public repository an agent does not run the whole suite on the laptop: the release pull request's CI is the gate. `quality-checks.yml` runs `make all` (`clean check test`) on it, and the pull request merges only once that run is green on its last head; the release workflow's `guard` job runs `make all` again on the merge commit. When the gates above are green and CI is not, read the failing job's log and reproduce the failing test with a focused run (`npx vitest run <file>`), never the whole suite; the `clean` CI starts with removes `dist/`, `coverage/` and the `*.tsbuildinfo` files, which is the one difference a local build might hide.
 
 ## The release commit
 
