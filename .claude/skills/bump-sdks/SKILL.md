@@ -154,10 +154,11 @@ Then show the user the resulting diff of `package.json`: each entry should have 
 ## Step 6 — Run the checks
 
 ```bash
-make all
+make check
+npx vitest run src/server.test.ts   # the contract snapshot, the test a re-resolved dependency breaks first
 ```
 
-That is clean + check + test: lint, format check, the text budgets, the tsup workshop bundle, typecheck, and Vitest.
+`make check` is lint, format check, the text budgets, the tsup workshop bundle and typecheck. In this public repository the whole Vitest suite does not run locally: it runs on the pull request's CI (`quality-checks.yml` runs `make all`), drafts included, once the bump is pushed in Step 10. Run any other test the Step 4 migrations touched by its file.
 
 **On failure**, show the errors and connect them back to Step 4 rather than dumping output. A failed contract snapshot (`workshop.contract.json`) with identical tool names usually means the install re-resolved a shared dependency — the mthds-ui 0.26.0 bump pulled `zod` from 4.4 to 4.6, which emits a nullable field as `type: [T, "null"]` rather than an `anyOf` — so compare the schemas semantically before updating the snapshot, and say in the changelog whether any schema moved. A typecheck error naming a client seam is the SDK telling you exactly which seam moved — that is the system working, not a surprise. If the failure traces to one of the 4e items, say so and ask how to proceed instead of guessing a fix.
 

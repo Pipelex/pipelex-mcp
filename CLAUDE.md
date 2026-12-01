@@ -30,9 +30,8 @@ It is a thin front-end over the Pipelex API — it validates nothing itself — 
 
 Every target runs from the root.
 
-- `make agent-test` — **what an agent runs after touching code**: the hermetic suite, quiet unless it fails.
-- `make check` — the pre-flight gate before declaring work done: lint, format, the instruction and tool-text budgets, the build, typecheck.
-- `make test` / `make t` — the hermetic Vitest suite, verbose. `make all` — clean, check, test.
+- `make check` — **what an agent runs before every push**: lint, format, the instruction and tool-text budgets, the build, typecheck.
+- `make test` / `make t` — the hermetic Vitest suite, verbose; `make agent-test` is the same suite, quiet unless it fails. `make all` — clean, check, test: what CI runs on every pull request, drafts included.
 - `make format` — Prettier over everything `format:check` reads.
 - `make dev-local` / `make inspect-local` — the workshop over stdio from TypeScript, and MCP Inspector against it.
 - `make build-local` — the workshop's bin, `dist/main.js`.
@@ -42,7 +41,7 @@ Every target runs from the root.
 - `make publish` — a release-guarded escape hatch for a CI outage. `make check-publishable` — the publish guard `npm publish` runs.
 - `make use-local-sdk`, `make use-local-ui`, `make use-npm` — switch `@pipelex/sdk` or `@pipelex/mthds-ui` between the sibling checkout and npm.
 
-A single test: `npx vitest run <file>` or `npx vitest run -t "<name>"`; add `--config vitest.e2e.config.ts` for a live one.
+**In this public repository an agent never runs the whole suite locally**: it runs only the tests it is iterating on, pushes, opens the pull request as a draft, and the draft's green CI is the validation, for a release too (`docs/development.md` → Tests). A single test: `npx vitest run <file>` or `npx vitest run -t "<name>"`; add `--config vitest.e2e.config.ts` for a live one.
 
 ## Invariants
 
