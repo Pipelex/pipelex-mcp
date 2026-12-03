@@ -846,7 +846,7 @@ function emptyWalkResult(runId: string): ShowImagesResult {
   const parts = [
     "# No images",
     `Run \`${runId}\` completed, but its main output references no stored file whose key looks like an image, so there is nothing to show.`,
-    "Whatever files it did produce can be saved with `mthds_download_artifacts` using this run id.",
+    `Whatever files it did produce can be saved with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` using this run id.`,
   ];
   return {
     structuredContent: {
@@ -944,7 +944,7 @@ function completedSummary(runId: string, walk: Walk): string {
     parts.push("## Withheld");
     parts.push(lines.join("\n"));
     parts.push(
-      "Call this tool again naming a withheld reference in `images` to retry one on its own, or save the full file with `mthds_download_artifacts` and this run id.",
+      `Call this tool again naming a withheld reference in \`images\` to retry one on its own, or save the full file with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` and this run id.`,
     );
   }
 

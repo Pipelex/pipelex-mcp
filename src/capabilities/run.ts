@@ -131,13 +131,13 @@ export const mthdsRunInputSchema = {
     .string()
     .optional()
     .describe(
-      "The pipe to run, as a qualified domain.pipe_code — the same value mthds_inputs_template and mthds_prepare_inputs take as pipe_ref (the name mirrors each route: the run routes say pipe_code, the build routes say pipe_ref). Omit to run the bundle's declared main pipe (for a method_ref, the manifest's main_pipe).",
+      `The pipe to run, as a qualified domain.pipe_code — the same value ${WORKSHOP_TOOL_NAMES.inputsTemplate} and ${WORKSHOP_TOOL_NAMES.prepareInputs} take as pipe_ref (the name mirrors each route: the run routes say pipe_code, the build routes say pipe_ref). Omit to run the bundle's declared main pipe (for a method_ref, the manifest's main_pipe).`,
     ),
   inputs: z
     .record(z.string(), z.unknown())
     .optional()
     .describe(
-      "Method inputs — fill the template returned by mthds_inputs_template. Binary inputs ride reachable https URLs. Supply at most ONE of inputs / inputs_path.",
+      `Method inputs — fill the template returned by ${WORKSHOP_TOOL_NAMES.inputsTemplate}. Binary inputs ride reachable https URLs. Supply at most ONE of inputs / inputs_path.`,
     ),
   inputs_path: inputsPathSchema,
 };
@@ -1009,16 +1009,16 @@ export function unreadOutputSummary(
 function unreadOutputAdvice(problem: Problem): string | undefined {
   switch (problem.code) {
     case "client.download_limit_exceeded":
-      return "`mthds_download_artifacts` with this run id saves it to disk as `main_stuff.json`, within a larger limit.";
+      return `\`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id saves it to disk as \`main_stuff.json\` if it fits within that tool's larger limit.`;
     case "client.timeout":
-      return "`mthds_download_artifacts` with this run id allows it more time, and may save it to disk as `main_stuff.json`.";
+      return `\`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id allows it more time, and may save it to disk as \`main_stuff.json\`.`;
     default:
       return undefined;
   }
 }
 
-/** The sentences that say what a result leaves out because it was handed back by reference. */
-function linkedNote(linked: LinkedArtifacts | undefined): string | undefined {
+/** The sentence that says the usage is unknown because its records, handed back by reference, could not be read. */
+function linkedUsageNote(linked: LinkedArtifacts | undefined): string | undefined {
   if (linked?.usageProblem === undefined) return undefined;
   return `The run's usage records were handed back by reference and could not be read, so its usage is unknown here: ${problemLine(linked.usageProblem)}`;
 }
@@ -1129,7 +1129,7 @@ function completedResult(
       candidates.length,
       texts,
       byShape.size === 0 ? undefined : conceptsUnreadNote(conceptsProblem),
-      linkedNote(linked),
+      linked,
     ),
     ...(linked?.mainStuff === true ? {} : { mainStuff: sendable }),
     // Both ride `_meta` like mainStuff: the full per-call list, and the
@@ -1159,7 +1159,7 @@ function completedSummary(
   imageCandidates: number,
   texts: readonly ListedStoredText[],
   shapeNote: string | undefined,
-  usageNote: string | undefined,
+  linked: LinkedArtifacts | undefined,
 ): string {
   const fence =
     typeof bounded === "string"
@@ -1175,9 +1175,10 @@ function completedSummary(
   if (textsNote !== undefined) parts.push(textsNote);
   const stored = [
     storedFilesNote(storedFiles, imageCandidates),
-    saveNote(storedFiles, texts.length, truncated),
+    saveNote(storedFiles, texts.length, truncated, linked?.mainStuff === true),
   ].filter((sentence): sentence is string => sentence !== undefined);
   if (stored.length > 0) parts.push(stored.join(" "));
+  const usageNote = linkedUsageNote(linked);
   if (usageNote !== undefined) parts.push(usageNote);
   return parts.join("\n\n");
 }
@@ -1226,8 +1227,7 @@ function storedTextsNote(texts: readonly ListedStoredText[]): string | undefined
  * reads it with its own file tools — so the sentence says so rather than leave
  * a cut output looking like the last word.
  */
-const TRUNCATION_NOTE =
-  "The output shown above was truncated to fit the response. `mthds_download_artifacts` with this run id saves all of it to disk as `main_stuff.json`, verbatim; read it there in full.";
+const TRUNCATION_NOTE = `The output shown above was truncated to fit the response. \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id saves all of it to disk as \`main_stuff.json\`, verbatim; read it there in full.`;
 
 /**
  * The run's stored files: how many there are, how many look like images, and
@@ -1257,7 +1257,10 @@ function storedFilesNote(storedFiles: number, imageCandidates: number): string |
  * moment to say that the output can reach the disk without the model retyping
  * it — which costs output tokens in proportion to the result and can alter it
  * silently — and, when the output references stored files, that their
- * presigned links expire within the hour. The summary is the channel that
+ * presigned links expire within the hour, or, in an output handed back by
+ * reference (`byReference`), that they may have expired already: the platform
+ * signs the links of an inline output as it answers, and the SDK reads a linked
+ * one as the run stored it. The summary is the channel that
  * reaches the agent at the moment it matters, and a model that does not know
  * the download tool retypes the output. A truncated result's own sentence
  * already names the tool, so without files there is nothing left to add.
@@ -1266,18 +1269,22 @@ function saveNote(
   storedFiles: number,
   storedTexts: number,
   truncated: boolean,
+  byReference: boolean,
 ): string | undefined {
   const texts = storedTexts > 0 ? " and each stored text as a text file" : "";
   if (storedFiles > 0) {
-    return `To keep this run, call \`mthds_download_artifacts\` with this run id: it saves the output verbatim as \`main_stuff.json\`, the full files${texts} beside it, under \`runs/<run_id>/\` — the presigned \`public_url\` links in the output expire within the hour, where that tool resolves a fresh one every time.`;
+    const links = byReference
+      ? "in this output, which was handed back by reference, are the ones the run stored and may have expired already"
+      : "in the output expire within the hour";
+    return `To keep this run, call \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id: it saves the output verbatim as \`main_stuff.json\`, the full files${texts} beside it, under \`runs/<run_id>/\` — the presigned \`public_url\` links ${links}, where that tool resolves a fresh one every time.`;
   }
   // A stored text is read in full only from disk, so the sentence is said
   // even beside the truncation note, which speaks of main_stuff.json alone.
   if (storedTexts > 0) {
-    return "To read a stored text in full, or to keep this run, call `mthds_download_artifacts` with this run id: it saves the output verbatim as `main_stuff.json` and each stored text as a text file beside it, under `runs/<run_id>/`. Never retype the output into a file yourself.";
+    return `To read a stored text in full, or to keep this run, call \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id: it saves the output verbatim as \`main_stuff.json\` and each stored text as a text file beside it, under \`runs/<run_id>/\`. Never retype the output into a file yourself.`;
   }
   if (truncated) return undefined;
-  return "To keep this output on disk, call `mthds_download_artifacts` with this run id: it writes it verbatim as `main_stuff.json` under `runs/<run_id>/`. Never retype it into a file yourself.";
+  return `To keep this output on disk, call \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id: it writes it verbatim as \`main_stuff.json\` under \`runs/<run_id>/\`. Never retype it into a file yourself.`;
 }
 
 function failedResult(state: FailedRunState, failedRead: RunRead | undefined): RunResultsResult {
@@ -1572,8 +1579,9 @@ export async function getMthdsRunResults(
   let state: RunResultState;
   let conceptsProblem: Problem | undefined;
   let linked: LinkedArtifacts;
-  // One budget for the whole call: the output comes first, and the usage
-  // records and the concept facts get what it left.
+  // One budget for the whole call: the output comes first, then the concept
+  // facts, which say what its references are, then the usage records, whose
+  // totals are the least of a result.
   const startedAt = Date.now();
   const timeLeft = (): number => LINKED_RESULT_BOUNDS.timeoutMs - (Date.now() - startedAt);
   try {
@@ -1603,14 +1611,14 @@ export async function getMthdsRunResults(
         summary: unreadOutputSummary(input.run_id, problem),
       };
     }
+    ({ state, conceptsProblem } = await withStoredTextConcepts(client, whole, allowHttp, bounds()));
     // The output is in hand, so usage records that cannot be read cost their
     // totals alone.
     try {
-      whole = await followResultLinks(client, whole, ["tokens_usages"], bounds());
+      state = await followResultLinks(client, state, ["tokens_usages"], bounds());
     } catch (err) {
       linked.usageProblem = problemOf(err);
     }
-    ({ state, conceptsProblem } = await withStoredTextConcepts(client, whole, allowHttp, bounds()));
   } catch (err) {
     return resultsErrorResult(problemOf(err), context);
   }
