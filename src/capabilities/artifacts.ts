@@ -156,6 +156,7 @@ export const DOWNLOAD_MAX_TOTAL_BYTES = DEFAULT_DOWNLOAD_MAX_TOTAL_BYTES;
  * even where a number of sixteen digits makes the SDK read them the slow way and
  * a character outside Latin-1 doubles the text. Concept artifacts at 48 MiB each
  * abort it, and so, at 32 MiB already, does a list of nothing but empty objects.
+ * A list of `[1]` aborts it too, at this bound with the concept artifacts at theirs.
  * Change either bound, or how `main_stuff.json` is written (`writeOutputFile`),
  * only with a new measurement.
  */

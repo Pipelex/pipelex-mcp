@@ -428,7 +428,7 @@ export async function showMthdsRunImages(
     return errorResult(walk.wholeRequestProblem, context.apiNotes);
   }
 
-  return completedResult(runId, walk);
+  return completedResult(runId, walk, budgetFrom !== undefined);
 }
 
 // ── the selection ───────────────────────────────────────────────────
@@ -866,7 +866,7 @@ function emptyWalkResult(runId: string): ShowImagesResult {
  * the result is PRODUCED (`status: "ok"`, `state: "completed"`), discriminated
  * on `all_inlined`. Partial success is a produced verdict, not an error.
  */
-function completedResult(runId: string, walk: Walk): ShowImagesResult {
+function completedResult(runId: string, walk: Walk, byReference: boolean): ShowImagesResult {
   return {
     structuredContent: {
       status: "ok",
@@ -884,7 +884,7 @@ function completedResult(runId: string, walk: Walk): ShowImagesResult {
       all_inlined:
         walk.omitted === 0 && walk.unselected === 0 && walk.entries.every((entry) => entry.inlined),
     },
-    summary: completedSummary(runId, walk),
+    summary: completedSummary(runId, walk, byReference),
     imageBlocks: walk.blocks,
   };
 }
@@ -901,7 +901,7 @@ const WITHHELD_REASONS: Record<WithheldReason, string> = {
   deadline: `this call used up its ${Math.round(INLINE_IMAGES_DEADLINE_MS / 1000)}s total time budget before reaching it`,
 };
 
-function completedSummary(runId: string, walk: Walk): string {
+function completedSummary(runId: string, walk: Walk, byReference: boolean): string {
   const inlined = walk.blocks.length;
   const withheld = walk.entries.filter((entry) => !entry.inlined);
 
@@ -943,8 +943,14 @@ function completedSummary(runId: string, walk: Walk): string {
     });
     parts.push("## Withheld");
     parts.push(lines.join("\n"));
+    // Another call reads an output handed back by reference again before any
+    // picture, so when that read left no time for one, it ends the same way.
+    const outputTookTheTime =
+      byReference && inlined === 0 && withheld.some((entry) => entry.withheld === "deadline");
     parts.push(
-      `Call this tool again naming a withheld reference in \`images\` to retry one on its own, or save the full file with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` and this run id.`,
+      outputTookTheTime
+        ? `Reading this run's output used most of this call's time, and calling again is likely to end the same way: save the full files with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` and this run id.`
+        : `Call this tool again naming a withheld reference in \`images\` to retry one on its own, or save the full file with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` and this run id.`,
     );
   }
 

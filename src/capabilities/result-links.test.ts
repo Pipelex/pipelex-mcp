@@ -320,6 +320,26 @@ describe("mthds_show_images over an output handed back by reference", () => {
     expect(result.structuredContent).toMatchObject({ status: "ok", state: "completed" });
   });
 
+  it("advises saving the files, not another call, when the output left no time for a picture", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    stubRun(
+      { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
+      {
+        "/main.json": () => {
+          now += 61_000;
+          return json({ url: "pipelex-storage://org/runs/run_1/picture.png" })();
+        },
+      },
+    );
+
+    const result = await showMthdsRunImages({ run_id: RUN_ID }, CONTEXT);
+
+    expect(result.structuredContent.images).toMatchObject([{ withheld: "deadline" }]);
+    expect(result.summary).toContain("save the full files with `mthds_download_artifacts`");
+    expect(result.summary).not.toContain("to retry one on its own");
+  });
+
   it("refuses an output over the bound, naming the tool that saves it", async () => {
     stubRun(
       { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
