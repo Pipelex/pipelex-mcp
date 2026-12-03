@@ -10,7 +10,7 @@ This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the
 
 ### Added
 
-- **The audio model categories in `mthds_models`**: `category` takes `transcription`, for a PipeTranscribe, and `speech_gen`, for a PipeSpeechGen, to list the deck or to check a reference, and a listing of every category includes both. A runner older than protocol 2.1.0 refuses them as a filter. `mthds_prepare_inputs` uploads an audio input only from the `@pipelex/sdk` release that knows audio inputs, which this version does not pin yet.
+- **The audio model categories in `mthds_models`**: `category` takes `transcription`, for a PipeTranscribe, and `speech_gen`, for a PipeSpeechGen, to list the deck or to check a reference, and a listing of every category includes both. A runner older than protocol 2.1.0 refuses them as a filter. `mthds_prepare_inputs` uploads an audio input only from the `@pipelex/sdk` release that knows audio inputs, which this version does not pin yet, and refuses a method that has one until then.
 - **A run whose output is too large for one answer**: when the platform hands a run's output or usage records back by reference, `mthds_run_results`, `mthds_show_images` and `mthds_download_artifacts` now read them, where they used to fail because the output was missing. The first two read up to 32 MiB each and leave what they read that way out of `_meta`; past that, the result says the run completed and to save it with `mthds_download_artifacts`, which saves it whole.
 
 ### Changed
