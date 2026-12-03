@@ -175,6 +175,31 @@ describe("the files list and a test upload on the wire", () => {
     expect(sent.filter((request) => request.method === "PUT")).toEqual([]);
   });
 
+  it("keeps a message the server sent with that refusal, ahead of what is added", async () => {
+    const refusal = {
+      ...buildProblem("request.too_large", { limit: 10, size: 11 }),
+      status: 413,
+      message: "Ask your administrator for a higher limit.",
+    };
+    stubDeployment({
+      "/v1/pipe-io": PIPE_IO_REPORT,
+      "/v1/upload/grant": () =>
+        Response.json(refusal, {
+          status: 413,
+          headers: { "content-type": "application/problem+json" },
+        }),
+    });
+
+    const result = await prepareMthdsInputs(
+      { method_id: "mt_abc", inputs: { invoice: "data:application/pdf;base64,JVBERi0xLjQK" } },
+      { baseUrl: "https://upload.example", apiKey: "plx_sk_test" },
+    );
+
+    expect(result.structuredContent.problem?.message).toMatch(
+      /^Ask your administrator for a higher limit\. The server rejected ".*The file is 11 bytes\./,
+    );
+  });
+
   // Skipped until the audio release train pins the `@pipelex/sdk` that uploads
   // the value at an `audio` position and sends an M4A as `audio/mp4`: no
   // published SDK does either. Unskip it with that bump.

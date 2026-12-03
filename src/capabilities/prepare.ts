@@ -1,4 +1,9 @@
-import { InputPreparationError, RejectedAssetError, UploadNotAllowedError } from "@pipelex/sdk";
+import {
+  InputPreparationError,
+  RejectedAssetError,
+  UploadNotAllowedError,
+  reportedProblem,
+} from "@pipelex/sdk";
 import type {
   MethodTreeSource,
   PrepareInputsRequest,
@@ -464,7 +469,8 @@ async function requestPreparedInputs(
  * `message` when the server refused a file as too large. The grant route
  * measures the size the SDK declares and answers `request.too_large` before any
  * byte is sent, and its problem gives the limit but not the file, which only the
- * SDK's error names. The code, domain, retry and next step are kept as they came.
+ * SDK's error names. A `message` the server sent stays, ahead of what is added.
+ * The code, domain, retry and next step are kept as they came.
  */
 function uploadProblemOf(err: unknown): Problem {
   const problem = problemOf(err);
@@ -477,7 +483,10 @@ function uploadProblemOf(err: unknown): Problem {
     size === undefined ? undefined : `The file is ${size} bytes.`,
     limit === undefined ? undefined : `The server's limit is ${limit} bytes.`,
   ];
+  // The server's own, not `problem.message`, which may be the SDK's sentence already.
+  const said = reportedProblem(err).message;
   const message = [
+    typeof said === "string" && said !== "" ? said : undefined,
     err.message,
     ...measured,
     "Shrink the file, or reference it by an http(s) URL instead.",
