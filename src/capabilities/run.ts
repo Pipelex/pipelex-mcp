@@ -1016,7 +1016,7 @@ function unsavedOutputAdvice(problem: Problem): string {
 function unreadOutputAdvice(problem: Problem): string | undefined {
   switch (problem.code) {
     case "client.download_limit_exceeded":
-      return `\`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id saves it to disk as \`main_stuff.json\` if it fits within that tool's larger limit.`;
+      return `This tool's size limit cannot be raised: \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id saves it to disk as \`main_stuff.json\` if it fits within that tool's larger limit.`;
     case "client.timeout":
       return `\`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id allows it more time, and may save it to disk as \`main_stuff.json\`.`;
     default:

@@ -128,7 +128,7 @@ describe("mthds_run_results over an output handed back by reference", () => {
       },
     });
     expect(result.summary).toContain("completed, but its output is too large");
-    expect(result.summary).toContain("mthds_download_artifacts");
+    expect(result.summary).toContain("limit cannot be raised: `mthds_download_artifacts`");
     expect(JSON.stringify(result)).not.toContain(STORE);
   });
 
