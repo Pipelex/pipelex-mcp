@@ -57,7 +57,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@pipelex/sdk": "^0.69.0",
-    "mthds": "^0.34.0",
+    "mthds": "github:mthds-ai/mthds-js#eb06a6f6029b7e32c4a0a2a171c6ecb8a2b88f55",
     "zod": "^4.6.6"
   },
   "devDependencies": {
