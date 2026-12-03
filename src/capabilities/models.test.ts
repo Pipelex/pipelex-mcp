@@ -30,7 +30,7 @@ import { DEFAULT_API_URL } from "./shared.js";
  * dev deck has no waterfall, so this one adds one to exercise that kind, and no
  * judgment preset, since the kit deck ships the judgment alias alone, so this
  * one adds one to list that category in full. Its audio names are this file's
- * own, since that deck predates the two audio categories.
+ * own, since that deck predates the audio categories.
  */
 const DECK = {
   models: [
