@@ -4,17 +4,14 @@ This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the
 
 ## [Unreleased]
 
-### Breaking Changes
-
-- **Files upload straight to storage, up to the server's own limit**: `mthds_prepare_inputs` asks `POST /v1/upload/grant` for each file and sends the bytes to the deployment's storage, so the hosted API takes files up to 50 MiB where the workshop refused one over 7.5 MiB. A file the organization already holds is not sent again. A file over the limit is now the server's `request.too_large`, with its `limit` and `size`, and no longer `client.argument_invalid` with the reason `upload_too_large`. A deployment without the grant route, and a machine that cannot reach the storage, cannot upload.
-
 ### Added
 
 - **The audio model categories in `mthds_models`**: `category` takes `transcription`, for a PipeTranscribe, and `speech_gen`, for a PipeSpeechGen, to list the deck or to check a reference, and a listing of every category includes both. A runner older than protocol 2.1.0 refuses them as a filter. `mthds_prepare_inputs` uploads an audio input only from the `@pipelex/sdk` release that knows audio inputs, which this version does not pin yet, and refuses a method that has one until then.
-- **A run whose output is too large for one answer**: when the platform hands a run's output or usage records back by reference, `mthds_run_results`, `mthds_show_images` and `mthds_download_artifacts` now read them, where they used to fail because the output was missing. The first two read up to 32 MiB each and leave what they read that way out of `_meta`; past that, the result says the run completed and to save it with `mthds_download_artifacts`, which saves it whole.
+- **A run whose output is too large for one answer**: when the platform hands a run's output or usage records back by reference, `mthds_run_results`, `mthds_show_images` and `mthds_download_artifacts` now read them, where they used to fail because the output was missing. The first two read up to 32 MiB each and leave what they read that way out of `_meta`; past that, the result says the run completed and to save it with `mthds_download_artifacts`, which saves it whole up to about 512 MiB.
 
 ### Changed
 
+- **`mthds_prepare_inputs` uploads straight to storage, up to the server's own limit (Breaking)**: each file goes through `POST /v1/upload/grant` to the deployment's storage, so the hosted API takes files up to 50 MiB where the workshop refused one over 7.5 MiB, and a file the organization already holds is not sent again. A file over the limit is now the server's `request.too_large`, with its `limit` and `size`, and no longer `client.argument_invalid` with the reason `upload_too_large`. A deployment without the grant route, and a machine that cannot reach the storage, cannot upload.
 - **`@pipelex/sdk` moves from 0.69.0 to 0.78.1**: a plain `http:` storage link on the origin of `PIPELEX_BASE_URL` is accepted whatever `PIPELEX_MCP_ARTIFACTS_ALLOW_HTTP` says, `mthds_run_results` follows that variable too, and a self-hosted runner's refusal of a file outside the caller's scope reads as `input.reference_not_found`.
 - **`usage.state` `unavailable` in `mthds_run_results`** also covers usage records that could not be read, which the summary says.
 

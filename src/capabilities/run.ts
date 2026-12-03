@@ -323,7 +323,9 @@ export const mthdsRunResultsOutputSchema = z.object({
   truncated: z
     .boolean()
     .optional()
-    .describe("True when main_stuff was bounded down; the full output rides the view-only _meta."),
+    .describe(
+      `True when main_stuff was bounded down; the full output rides the view-only _meta, unless the platform handed it back by reference, being too large for the results answer. ${WORKSHOP_TOOL_NAMES.downloadArtifacts} saves it whole.`,
+    ),
   image_candidates: z
     .array(z.string())
     .optional()
@@ -363,7 +365,7 @@ export const mthdsRunResultsOutputSchema = z.object({
   usage: runUsageSchema
     .optional()
     .describe(
-      'State "completed" only — token and USD-cost aggregates for the run, always present: read its state first. The full per-call record list rides the view-only _meta.tokens_usages.',
+      'State "completed" only — token and USD-cost aggregates for the run, always present: read its state first. The full per-call record list rides the view-only _meta.tokens_usages, unless the platform handed it back by reference.',
     ),
   available_view_specs: z
     .array(resultsViewSpecSchema)
@@ -517,7 +519,8 @@ export interface RunResultsResult {
    * The full, unbounded main output on raw MCP response metadata (rides
    * `_meta.main_stuff`). `structuredContent.main_stuff` is the bounded copy.
    * The model never reads `_meta`, so a programmatic consumer keeps the full
-   * result without the model paying for it.
+   * result without the model paying for it. Absent when the platform handed
+   * the output back by reference.
    */
   mainStuff?: unknown;
   /**
@@ -525,7 +528,8 @@ export interface RunResultsResult {
    * (rides `_meta.tokens_usages`). `structuredContent.usage` is the compact
    * run-level projection. Like `mainStuff`, it is carried so a programmatic
    * consumer keeps the full detail; the model never sees it (it is not in
-   * `structuredContent`). Absent when the run reported no usage list.
+   * `structuredContent`). Absent when the run reported no usage list, or when
+   * the platform handed it back by reference.
    */
   tokensUsages?: TokensUsageRecord[];
   /**
@@ -590,7 +594,8 @@ export function validateRunRequest(input: ResolvedRunRequest): Problem[] {
 /**
  * Serialized-size cap for the model-facing copy of `main_stuff` (the
  * structured content and the fenced summary block). A tunable constant, not a
- * contract. The full output always rides the view-only `_meta`.
+ * contract. The full output rides the view-only `_meta`, unless the platform
+ * handed it back by reference (`LinkedArtifacts`).
  */
 export const MAIN_STUFF_CAP = 32 * 1024;
 
@@ -1605,12 +1610,7 @@ export async function getMthdsRunResults(
     } catch (err) {
       linked.usageProblem = problemOf(err);
     }
-    ({ state, conceptsProblem } = await withStoredTextConcepts(
-      client,
-      whole,
-      allowHttp,
-      timeLeft(),
-    ));
+    ({ state, conceptsProblem } = await withStoredTextConcepts(client, whole, allowHttp, bounds()));
   } catch (err) {
     return resultsErrorResult(problemOf(err), context);
   }

@@ -4742,7 +4742,7 @@
             "description": "State \"completed\" only — the resolved main output, bounded to a serialized cap (see truncated)."
           },
           "truncated": {
-            "description": "True when main_stuff was bounded down; the full output rides the view-only _meta.",
+            "description": "True when main_stuff was bounded down; the full output rides the view-only _meta, unless the platform handed it back by reference, being too large for the results answer. mthds_download_artifacts saves it whole.",
             "type": "boolean"
           },
           "image_candidates": {
@@ -4798,7 +4798,7 @@
             "type": "number"
           },
           "usage": {
-            "description": "State \"completed\" only — token and USD-cost aggregates for the run, always present: read its state first. The full per-call record list rides the view-only _meta.tokens_usages.",
+            "description": "State \"completed\" only — token and USD-cost aggregates for the run, always present: read its state first. The full per-call record list rides the view-only _meta.tokens_usages, unless the platform handed it back by reference.",
             "type": "object",
             "properties": {
               "state": {

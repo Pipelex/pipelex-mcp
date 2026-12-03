@@ -1,3 +1,4 @@
+import { constants as bufferConstants } from "node:buffer";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -5,7 +6,11 @@ import * as path from "node:path";
 import type { FollowArtifactLinksOptions, RunResultState, RunResults } from "@pipelex/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DOWNLOAD_MAX_FILE_BYTES, downloadMthdsArtifacts } from "./artifacts.js";
+import {
+  DOWNLOAD_MAX_CONCEPT_BYTES,
+  DOWNLOAD_MAX_LINKED_BYTES,
+  downloadMthdsArtifacts,
+} from "./artifacts.js";
 import type { ArtifactClient } from "./artifacts.js";
 import { showMthdsRunImages } from "./images.js";
 import { getMthdsRunResults, runResultsToolResult } from "./run.js";
@@ -297,7 +302,7 @@ describe("mthds_download_artifacts over an output handed back by reference", () 
     expect(JSON.parse(await fs.readFile(path.join(root, saved), "utf8"))).toEqual(output);
   });
 
-  it("holds the output to the bound on one saved file, and passes the plain-http rule", async () => {
+  it("holds the output to what one string can hold, and passes the plain-http rule", async () => {
     const followed: (FollowArtifactLinksOptions | undefined)[] = [];
     const client: ArtifactClient = {
       getRunResult: () =>
@@ -325,8 +330,61 @@ describe("mthds_download_artifacts over an output handed back by reference", () 
     );
 
     expect(followed).toEqual([
-      { artifacts: ["main_stuff"], maxBytes: DOWNLOAD_MAX_FILE_BYTES, allowHttp: true },
+      { artifacts: ["main_stuff"], maxBytes: DOWNLOAD_MAX_LINKED_BYTES, allowHttp: true },
     ]);
+    expect(DOWNLOAD_MAX_LINKED_BYTES).toBeLessThanOrEqual(bufferConstants.MAX_STRING_LENGTH);
+  });
+
+  it("saves an output compact when its indented text would pass the longest string", async () => {
+    // Each number sits on its own line behind 180 spaces of indentation, at a depth the SDK reads.
+    const depth = 90;
+    const count = Math.ceil(bufferConstants.MAX_STRING_LENGTH / (2 * depth)) + 1;
+    const compact = `${"[".repeat(depth)}${Array(count).fill("1").join(",")}${"]".repeat(depth)}`;
+    stubRun(
+      { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
+      { "/main.json": () => new Response(compact) },
+    );
+    const root = await makeTempDir();
+
+    const result = await downloadMthdsArtifacts({ run_id: RUN_ID }, { ...CONTEXT, saveRoot: root });
+
+    expect(result.structuredContent).toMatchObject({ status: "ok", state: "completed" });
+    const saved = result.structuredContent.output?.path ?? "";
+    expect((await fs.readFile(path.join(root, saved), "utf8")) === `${compact}\n`).toBe(true);
+  }, 60_000);
+
+  it("reads the concept facts past the bound of the other tools", async () => {
+    const followed: (FollowArtifactLinksOptions | undefined)[] = [];
+    const client: ArtifactClient = {
+      getRunResult: (_runId, options) =>
+        Promise.resolve({
+          state: "completed",
+          pipeline_run_id: RUN_ID,
+          result: (options?.artifacts?.includes("working_memory") === true
+            ? {
+                pipeline_run_id: RUN_ID,
+                working_memory: null,
+                artifact_links: { working_memory: linkTo("memory.json") },
+              }
+            : { pipeline_run_id: RUN_ID, main_stuff: STORED_REPORT }) as RunResults,
+        }),
+      getRunStatus: () => Promise.reject(new Error("getRunStatus must not be called")),
+      followArtifactLinks: (results, options) => {
+        followed.push(options);
+        return Promise.resolve(results);
+      },
+      downloadArtifacts: () =>
+        Promise.resolve({ scope: "main_stuff", artifacts: [], saved_paths: [], all_saved: true }),
+    };
+
+    await downloadMthdsArtifacts(
+      { run_id: RUN_ID },
+      { ...CONTEXT, client, saveRoot: await makeTempDir() },
+    );
+
+    expect(followed).toHaveLength(1);
+    expect(followed[0]?.maxBytes).toBe(DOWNLOAD_MAX_CONCEPT_BYTES);
+    expect(DOWNLOAD_MAX_CONCEPT_BYTES).toBeGreaterThan(LINKED_RESULT_BOUNDS.maxBytes);
   });
 });
 

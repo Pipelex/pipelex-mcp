@@ -2411,9 +2411,9 @@ export interface StoredTextConceptsRead {
  * always carried it would pay for all of them on every call, for the one
  * concept it names. Any other state, an output that cannot hold a stored text,
  * and a second read that finds no completed run are returned as they are. A
- * concept artifact handed back by reference is read within
- * {@link LINKED_RESULT_BOUNDS}; a larger one fails the second read. `budgetMs`
- * holds the second read and its links together.
+ * concept artifact handed back by reference is read up to `bounds.maxBytes`; a
+ * larger one fails the second read. `bounds.timeoutMs` holds the second read
+ * and its links together.
  *
  * The second read never takes the first one down: the output is already in
  * hand, so a second read that throws (a timeout, a `422`, the network) returns
@@ -2427,14 +2427,14 @@ export async function withStoredTextConcepts(
   },
   state: RunResultState,
   allowHttp: boolean,
-  budgetMs: number = LINKED_RESULT_BOUNDS.timeoutMs,
+  bounds: { maxBytes: number; timeoutMs: number } = LINKED_RESULT_BOUNDS,
 ): Promise<StoredTextConceptsRead> {
   if (state.state !== "completed" || !mayHoldStoredTexts(state.result.main_stuff)) {
     return { state };
   }
-  if (budgetMs <= 0) return { state, conceptsProblem: linkedReadTimeout() };
+  if (bounds.timeoutMs <= 0) return { state, conceptsProblem: linkedReadTimeout() };
   const startedAt = Date.now();
-  const deadline = AbortSignal.timeout(budgetMs);
+  const deadline = AbortSignal.timeout(bounds.timeoutMs);
   let concepts: RunResultState;
   try {
     const read = await client.getRunResult(state.pipeline_run_id, {
@@ -2444,8 +2444,8 @@ export async function withStoredTextConcepts(
       signal: deadline,
     });
     concepts = await followResultLinks(client, read, STORED_TEXT_CONCEPT_ARTIFACTS, {
-      ...LINKED_RESULT_BOUNDS,
-      timeoutMs: budgetMs - (Date.now() - startedAt),
+      maxBytes: bounds.maxBytes,
+      timeoutMs: bounds.timeoutMs - (Date.now() - startedAt),
       allowHttp,
     });
   } catch (err) {

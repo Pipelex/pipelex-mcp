@@ -1,3 +1,4 @@
+import { constants as bufferConstants } from "node:buffer";
 import { promises as fs } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
@@ -35,6 +36,7 @@ import {
 } from "./run.js";
 import type { FailedRunState } from "./run.js";
 import {
+  LINKED_RESULT_BOUNDS,
   allowsPlainHttp,
   argumentProblem,
   asOneLine,
@@ -141,6 +143,26 @@ export const MAX_FOUND_AT_PATHS = 8;
  */
 export const DOWNLOAD_MAX_FILE_BYTES = DEFAULT_ARTIFACT_MAX_BYTES;
 export const DOWNLOAD_MAX_TOTAL_BYTES = DEFAULT_DOWNLOAD_MAX_TOTAL_BYTES;
+
+/**
+ * The most bytes an output handed back by reference may hold. The SDK decodes
+ * it into one JavaScript string, so it is also held to the longest string the
+ * runtime takes: past that, the SDK would download it whole and then call it
+ * unreadable. N bytes of UTF-8 never decode to more than N string units.
+ */
+export const DOWNLOAD_MAX_LINKED_BYTES = Math.min(
+  DOWNLOAD_MAX_FILE_BYTES,
+  bufferConstants.MAX_STRING_LENGTH,
+);
+
+/**
+ * The most bytes each concept artifact handed back by reference may hold. The
+ * working memory holds the output too, so this is above the bound of the tools
+ * that answer a host, and below {@link DOWNLOAD_MAX_LINKED_BYTES} because it is
+ * a second copy of the output in memory, read only to tell a stored text from
+ * a stored file. Past it, they are told by shape.
+ */
+export const DOWNLOAD_MAX_CONCEPT_BYTES = 128 * 1024 * 1024;
 
 export const mthdsDownloadArtifactsInputSchema = {
   run_id: z
@@ -484,10 +506,10 @@ export async function downloadMthdsArtifacts(
     return errorResult(problemOf(err), context.apiNotes);
   }
   // An output handed back by reference is read whole, since it goes to the
-  // disk and not into the answer, within the bound on any one saved file.
+  // disk and not into the answer.
   try {
     state = await followResultLinks(client, state, DOWNLOAD_RESULT_ARTIFACTS, {
-      maxBytes: DOWNLOAD_MAX_FILE_BYTES,
+      maxBytes: DOWNLOAD_MAX_LINKED_BYTES,
       allowHttp,
     });
   } catch (err) {
@@ -499,7 +521,10 @@ export async function downloadMthdsArtifacts(
   }
   // A concept read that fails never fails the download: its stored texts are
   // told by shape.
-  const read = await withStoredTextConcepts(client, state, allowHttp);
+  const read = await withStoredTextConcepts(client, state, allowHttp, {
+    ...LINKED_RESULT_BOUNDS,
+    maxBytes: DOWNLOAD_MAX_CONCEPT_BYTES,
+  });
   state = read.state;
   const conceptsProblem = read.conceptsProblem;
 
@@ -670,16 +695,19 @@ function systemReason(err: unknown): string {
  * at `dir`, naming the file relative to the working directory, with this
  * server's sentence and what to do as its `message`.
  */
-function writeFailedProblem(file: string, reason: string, message: string): Problem {
+function writeFailedProblem(
+  file: string,
+  reason: string,
+  message: string,
+  advice = "Check that the directory is writable and has room, or pass another dir.",
+): Problem {
   return buildProblem(
     "client.write_failed",
     { path: file, reason },
     {
       location: { field: "dir" },
       extra: {
-        message: asOneLine(
-          `${message} Check that the directory is writable and has room, or pass another dir.`,
-        ),
+        message: asOneLine(`${message} ${advice}`),
       },
     },
   );
@@ -721,10 +749,26 @@ function withMarkNote(result: ArtifactsResult, marked: string | undefined): Arti
 type OutputWrite = { ok: true; path: string; size: number } | { ok: false; problem: Problem };
 
 /**
+ * The text of `main_stuff.json`: indented, or compact when the indented text
+ * would be longer than the runtime's longest string, which a large output of
+ * small, deeply nested values reaches well before its own size does. Throws
+ * when neither can be written.
+ */
+function outputFileText(mainStuff: unknown): string {
+  try {
+    return `${stringifyExactJson(mainStuff, 2)}\n`;
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
+    return `${stringifyExactJson(mainStuff)}\n`;
+  }
+}
+
+/**
  * Write the run's main output into `dir` as `main_stuff.json`, formatted for a
- * person and otherwise exactly as the API returned it — the storage references
- * and their expiring links included, since the file is a record of the run and
- * the verdict is what maps each reference to its saved file.
+ * person (`outputFileText`) and otherwise exactly as the API returned it — the
+ * storage references and their expiring links included, since the file is a
+ * record of the run and the verdict is what maps each reference to its saved
+ * file.
  *
  * The rule is the download tool's own: never overwrite. The file is created
  * exclusively (`wx`) and a taken name gets a numeric suffix
@@ -739,7 +783,20 @@ async function writeOutputFile(
   mainStuff: unknown,
   requestedDir: string,
 ): Promise<OutputWrite> {
-  const bytes = Buffer.from(`${stringifyExactJson(mainStuff, 2)}\n`, "utf8");
+  let bytes: Buffer;
+  try {
+    bytes = Buffer.from(outputFileText(mainStuff), "utf8");
+  } catch (err) {
+    return {
+      ok: false,
+      problem: writeFailedProblem(
+        path.join(requestedDir, OUTPUT_FILENAME),
+        "not_serializable",
+        `Could not write ${OUTPUT_FILENAME} in ${requestedDir}: the output cannot be written as JSON text here (${errorMessage(err)}).`,
+        "Another directory will not help: read the output on the platform.",
+      ),
+    };
+  }
   const ext = path.extname(OUTPUT_FILENAME);
   const stem = path.basename(OUTPUT_FILENAME, ext);
 
