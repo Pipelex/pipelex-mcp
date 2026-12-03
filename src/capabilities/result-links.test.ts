@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { ArtifactFetchError } from "@pipelex/sdk";
 import type { FollowArtifactLinksOptions, RunResultState, RunResults } from "@pipelex/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -340,6 +341,37 @@ describe("mthds_show_images over an output handed back by reference", () => {
     expect(result.summary).not.toContain("to retry one on its own");
   });
 
+  it("advises another call when the pictures, not the output, used the time", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    stubRun(
+      { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
+      {
+        "/main.json": () => {
+          now += 1_000;
+          return json([
+            { url: "pipelex-storage://org/runs/run_1/first.png" },
+            { url: "pipelex-storage://org/runs/run_1/second.png" },
+          ])();
+        },
+      },
+    );
+    const client = createPipelexApiClient(CONTEXT);
+    vi.spyOn(client, "fetchArtifact").mockImplementation((uri) => {
+      now += 60_000;
+      return Promise.reject(new ArtifactFetchError("The store stalled.", uri, "timeout"));
+    });
+
+    const result = await showMthdsRunImages({ run_id: RUN_ID }, { ...CONTEXT, client });
+
+    expect(result.structuredContent.images).toMatchObject([
+      { inlined: false },
+      { withheld: "deadline" },
+    ]);
+    expect(result.summary).toContain("to retry one on its own");
+    expect(result.summary).not.toContain("Reading this run's output used most");
+  });
+
   it("refuses an output over the bound, naming the tool that saves it", async () => {
     stubRun(
       { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
@@ -432,6 +464,7 @@ describe("mthds_download_artifacts over an output handed back by reference", () 
     });
     expect(result.summary).toContain("completed, but its output is too large");
     expect(result.summary).toContain("Nothing was saved.");
+    expect(result.summary).toContain("read the output on the platform");
     expect(await fs.readdir(root)).toEqual([]);
   });
 

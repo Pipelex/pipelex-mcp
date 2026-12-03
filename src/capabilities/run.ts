@@ -990,8 +990,9 @@ export interface LinkedArtifacts {
  * problem. The download tool is named only for a failure its larger bounds may
  * get past (the size limit, the time), since it follows the same link under the
  * same rules and fails as this call did on any other; the download tool itself
- * says nothing was saved. The notes on the API in use are left out: what failed
- * is the storage, not the API.
+ * says nothing was saved, and past its own size limit, which no caller can
+ * raise whatever the problem's next step says, where to read the output. The
+ * notes on the API in use are left out: what failed is the storage, not the API.
  */
 export function unreadOutputSummary(
   runId: string,
@@ -999,11 +1000,17 @@ export function unreadOutputSummary(
   caller: "read" | "download" = "read",
 ): string {
   const completed = `Run \`${runId}\` completed, but its output is too large to travel in the results answer and could not be read from storage here.`;
-  const advice = caller === "download" ? "Nothing was saved." : unreadOutputAdvice(problem);
+  const advice = caller === "download" ? unsavedOutputAdvice(problem) : unreadOutputAdvice(problem);
   return [
     advice === undefined ? completed : `${completed} ${advice}`,
     renderProblemMarkdown(problem).trimEnd(),
   ].join("\n\n");
+}
+
+function unsavedOutputAdvice(problem: Problem): string {
+  return problem.code === "client.download_limit_exceeded"
+    ? "Nothing was saved. This tool's size limit cannot be raised: read the output on the platform."
+    : "Nothing was saved.";
 }
 
 function unreadOutputAdvice(problem: Problem): string | undefined {
