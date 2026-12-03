@@ -18,6 +18,10 @@ This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the
 - **`@pipelex/sdk` moves from 0.69.0 to 0.78.1**: a plain `http:` storage link on the origin of `PIPELEX_BASE_URL` is accepted whatever `PIPELEX_MCP_ARTIFACTS_ALLOW_HTTP` says, `mthds_run_results` follows that variable too, and a self-hosted runner's refusal of a file outside the caller's scope reads as `input.reference_not_found`.
 - **`usage.state` `unavailable` in `mthds_run_results`** also covers usage records that could not be read, which the summary says.
 
+### Fixed
+
+- **An output holding an integer past `Number.MAX_SAFE_INTEGER`**: `mthds_run_results` shows it as its digits in a string, where the call failed or was never answered, and `mthds_download_artifacts` saves it as the number it is, where it failed after creating the folder.
+
 ## [0.29.1] - 2026-11-28
 
 ### Fixed

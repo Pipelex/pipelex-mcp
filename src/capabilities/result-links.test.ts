@@ -9,6 +9,7 @@ import { DOWNLOAD_MAX_FILE_BYTES, downloadMthdsArtifacts } from "./artifacts.js"
 import type { ArtifactClient } from "./artifacts.js";
 import { showMthdsRunImages } from "./images.js";
 import { getMthdsRunResults, runResultsToolResult } from "./run.js";
+import type { RunContext } from "./run.js";
 import {
   LINKED_RESULT_BOUNDS,
   conceptsUnreadNote,
@@ -27,6 +28,9 @@ const RUN_ID = "run_linked";
 const STORE = "https://storage.example";
 const CONTEXT = { baseUrl: "https://api.example", apiKey: "plx_sk_test" };
 const OVER_BOUND = { "content-length": String(LINKED_RESULT_BOUNDS.maxBytes + 1) };
+
+/** An integer past `Number.MAX_SAFE_INTEGER`, which the SDK reads as a `bigint`. */
+const BIG_INTEGER = "12345678901234567890";
 
 /** Stub the results route with `answer` and storage with `files`, keyed by path; returns the storage paths fetched. */
 function stubRun(answer: Record<string, unknown>, files: Record<string, () => Response>): string[] {
@@ -60,6 +64,7 @@ const tempDirs: string[] = [];
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
@@ -122,6 +127,74 @@ describe("mthds_run_results over an output handed back by reference", () => {
     expect(JSON.stringify(result)).not.toContain(STORE);
   });
 
+  it("names the download tool only for a failure its larger bounds may get past", async () => {
+    const answer = { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } };
+    const root = await makeTempDir();
+    stubRun(answer, { "/main.json": () => new Response("not JSON") });
+
+    const read = await getMthdsRunResults({ run_id: RUN_ID }, CONTEXT);
+    const shown = await showMthdsRunImages({ run_id: RUN_ID }, CONTEXT);
+    const saved = await downloadMthdsArtifacts({ run_id: RUN_ID }, { ...CONTEXT, saveRoot: root });
+
+    for (const result of [read, shown, saved]) {
+      expect(result.structuredContent).toMatchObject({
+        status: "error",
+        problem: { code: "client.response_unreadable" },
+      });
+      expect(result.summary).toContain("completed, but its output is too large");
+      expect(result.summary).not.toContain("mthds_download_artifacts");
+      // What failed is the storage, so the note on the API in use is no help.
+      expect(result.summary).not.toContain("PIPELEX_BASE_URL");
+    }
+    expect(saved.summary).toContain("Nothing was saved.");
+    expect(await fs.readdir(root)).toEqual([]);
+  });
+
+  it("gives the usage records and the concept facts what the output left of one budget", async () => {
+    const timeouts: Record<string, number | undefined> = {};
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const reads: (readonly string[] | undefined)[] = [];
+    const client = {
+      getRunResult: (_runId: string, options?: { artifacts?: readonly string[] }) => {
+        reads.push(options?.artifacts);
+        return Promise.resolve({
+          state: "completed",
+          pipeline_run_id: RUN_ID,
+          result: {
+            pipeline_run_id: RUN_ID,
+            main_stuff: null,
+            tokens_usages: null,
+            artifact_links: {
+              main_stuff: linkTo("main.json"),
+              tokens_usages: linkTo("usage.json"),
+            },
+          } as unknown as RunResults,
+        } as RunResultState);
+      },
+      followArtifactLinks: (results: RunResults, options?: FollowArtifactLinksOptions) => {
+        timeouts[(options?.artifacts ?? []).join()] = options?.timeoutMs;
+        if (options?.artifacts?.includes("main_stuff") === true) {
+          now += 50_000;
+          return Promise.resolve({ ...results, main_stuff: STORED_REPORT } as RunResults);
+        }
+        now += 10_000;
+        return Promise.reject(new Error("stalled"));
+      },
+    } as unknown as NonNullable<RunContext["client"]>;
+
+    const result = await getMthdsRunResults({ run_id: RUN_ID }, { ...CONTEXT, client });
+
+    expect(timeouts).toEqual({ main_stuff: 60_000, tokens_usages: 10_000 });
+    // Nothing is left for the concept facts, so they are not read at all.
+    expect(reads).toHaveLength(1);
+    expect(result.structuredContent).toMatchObject({
+      status: "ok",
+      usage: { state: "unavailable" },
+    });
+    expect(result.summary).toContain("client.timeout");
+  });
+
   it("answers the output when the usage records alone cannot be read, and says so", async () => {
     stubRun(
       {
@@ -141,6 +214,44 @@ describe("mthds_run_results over an output handed back by reference", () => {
     });
     expect(result._meta.main_stuff).toEqual({ answer: 42 });
     expect(result.content[0]?.text).toContain("usage records were handed back by reference");
+  });
+});
+
+describe("an integer past Number.MAX_SAFE_INTEGER", () => {
+  /** The results route answering `body` as text, since `JSON.stringify` cannot write the integer. */
+  function stubText(body: string): void {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(body, { headers: { "content-type": "application/json" } })),
+    );
+  }
+
+  it("is shown as its digits in a string, in a result JSON can carry whole", async () => {
+    stubText(
+      `{"pipeline_run_id":"${RUN_ID}","main_stuff":{"id":${BIG_INTEGER},"n":[1]},"tokens_usages":[{"odd":${BIG_INTEGER}}]}`,
+    );
+
+    const result = runResultsToolResult(await getMthdsRunResults({ run_id: RUN_ID }, CONTEXT));
+
+    expect(result.structuredContent).toMatchObject({
+      status: "ok",
+      main_stuff: { id: BIG_INTEGER, n: [1] },
+    });
+    expect(result.content[0]?.text).toContain(`"id": "${BIG_INTEGER}"`);
+    const sent = JSON.parse(JSON.stringify(result)) as typeof result;
+    expect(sent._meta.main_stuff).toEqual({ id: BIG_INTEGER, n: [1] });
+    expect(sent._meta.tokens_usages).toEqual([{ odd: BIG_INTEGER }]);
+  });
+
+  it("is saved to disk digit for digit", async () => {
+    const root = await makeTempDir();
+    stubText(`{"pipeline_run_id":"${RUN_ID}","main_stuff":{"id":${BIG_INTEGER}}}`);
+
+    const result = await downloadMthdsArtifacts({ run_id: RUN_ID }, { ...CONTEXT, saveRoot: root });
+
+    const saved = result.structuredContent.output?.path ?? "";
+    expect(await fs.readFile(path.join(root, saved), "utf8")).toBe(
+      `{\n  "id": ${BIG_INTEGER}\n}\n`,
+    );
   });
 });
 
@@ -236,6 +347,23 @@ describe("the concept facts handed back by reference", () => {
     expect(read.state).toBe(first);
     expect(read.conceptsProblem?.code).toBe("client.download_limit_exceeded");
     // A larger file than the bound stays larger: calling again reads nothing more.
+    expect(conceptsUnreadNote(read.conceptsProblem)).not.toContain("Calling again");
+  });
+
+  it("promises nothing of calling again for a file that is no JSON", async () => {
+    stubRun(
+      { working_memory: null, artifact_links: { working_memory: linkTo("memory.json") } },
+      { "/memory.json": () => new Response("not JSON") },
+    );
+    const first: RunResultState = {
+      state: "completed",
+      pipeline_run_id: RUN_ID,
+      result: { pipeline_run_id: RUN_ID, main_stuff: STORED_REPORT } as RunResults,
+    };
+
+    const read = await withStoredTextConcepts(createPipelexApiClient(CONTEXT), first, false);
+
+    expect(read.conceptsProblem?.code).toBe("client.response_unreadable");
     expect(conceptsUnreadNote(read.conceptsProblem)).not.toContain("Calling again");
   });
 });

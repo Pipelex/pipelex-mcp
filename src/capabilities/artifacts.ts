@@ -8,6 +8,7 @@ import {
   DEFAULT_DOWNLOAD_MAX_TOTAL_BYTES,
   buildProblem,
   mainStuffNode,
+  stringifyExactJson,
 } from "@pipelex/sdk";
 import type {
   ArtifactItemError,
@@ -25,7 +26,13 @@ import type {
 import { z } from "zod";
 
 import { runErrorSchema } from "./run-failure.js";
-import { failedArmSummary, readFailedRun, runErrorOfFailedArm, runStatusSchema } from "./run.js";
+import {
+  failedArmSummary,
+  readFailedRun,
+  runErrorOfFailedArm,
+  runStatusSchema,
+  unreadOutputSummary,
+} from "./run.js";
 import type { FailedRunState } from "./run.js";
 import {
   allowsPlainHttp,
@@ -463,32 +470,38 @@ export async function downloadMthdsArtifacts(
   // only once there is a completed output to save in it.
   let client: ArtifactClient;
   let state: RunResultState;
-  let conceptsProblem: Problem | undefined;
+  const allowHttp = allowsPlainHttp(context);
   try {
     client = artifactClient(context);
-    const allowHttp = allowsPlainHttp(context);
     // The stored texts stay references, as main_stuff.json records them: the
-    // download saves each one as its own file instead. A concept read that
-    // fails never fails the download: its stored texts are told by shape.
-    ({ state, conceptsProblem } = await withStoredTextConcepts(
-      client,
-      // An output handed back by reference is read whole, since it goes to the
-      // disk and not into the answer, within the bound on any one saved file.
-      await followResultLinks(
-        client,
-        await client.getRunResult(input.run_id, {
-          artifacts: DOWNLOAD_RESULT_ARTIFACTS,
-          loadStoredTexts: false,
-          followArtifactLinks: false,
-        }),
-        DOWNLOAD_RESULT_ARTIFACTS,
-        { maxBytes: DOWNLOAD_MAX_FILE_BYTES, allowHttp },
-      ),
-      allowHttp,
-    ));
+    // download saves each one as its own file instead.
+    state = await client.getRunResult(input.run_id, {
+      artifacts: DOWNLOAD_RESULT_ARTIFACTS,
+      loadStoredTexts: false,
+      followArtifactLinks: false,
+    });
   } catch (err) {
     return errorResult(problemOf(err), context.apiNotes);
   }
+  // An output handed back by reference is read whole, since it goes to the
+  // disk and not into the answer, within the bound on any one saved file.
+  try {
+    state = await followResultLinks(client, state, DOWNLOAD_RESULT_ARTIFACTS, {
+      maxBytes: DOWNLOAD_MAX_FILE_BYTES,
+      allowHttp,
+    });
+  } catch (err) {
+    const problem = problemOf(err);
+    return {
+      ...errorResult(problem, context.apiNotes),
+      summary: unreadOutputSummary(input.run_id, problem, "download"),
+    };
+  }
+  // A concept read that fails never fails the download: its stored texts are
+  // told by shape.
+  const read = await withStoredTextConcepts(client, state, allowHttp);
+  state = read.state;
+  const conceptsProblem = read.conceptsProblem;
 
   switch (state.state) {
     case "running":
@@ -726,7 +739,7 @@ async function writeOutputFile(
   mainStuff: unknown,
   requestedDir: string,
 ): Promise<OutputWrite> {
-  const bytes = Buffer.from(`${JSON.stringify(mainStuff, null, 2)}\n`, "utf8");
+  const bytes = Buffer.from(`${stringifyExactJson(mainStuff, 2)}\n`, "utf8");
   const ext = path.extname(OUTPUT_FILENAME);
   const stem = path.basename(OUTPUT_FILENAME, ext);
 

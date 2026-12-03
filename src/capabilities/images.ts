@@ -16,7 +16,7 @@ import {
   readFailedRun,
   runErrorOfFailedArm,
   runStatusSchema,
-  unreadOutputLine,
+  unreadOutputSummary,
 } from "./run.js";
 import type { FailedRunState } from "./run.js";
 import {
@@ -34,6 +34,7 @@ import {
   followResultLinks,
   formatBytes,
   imageCandidatesOf,
+  isLinkedArtifact,
   problemLine,
   problemOf,
   problemSchema,
@@ -350,14 +351,20 @@ export async function showMthdsRunImages(
   }
   // The walk needs the output's references, so an output handed back by
   // reference is read for them, within a bound, and none of it is answered.
+  // That read spends from the walk's own time budget, so the two together hold
+  // the call no longer than the walk alone would.
+  const budgetFrom = isLinkedArtifact(state, "main_stuff") ? Date.now() : undefined;
   try {
     state = await followResultLinks(client, state, SHOW_IMAGES_RESULT_ARTIFACTS, {
       ...LINKED_RESULT_BOUNDS,
       allowHttp: allowsPlainHttp(context),
     });
   } catch (err) {
-    const failed = errorResult(problemOf(err), context.apiNotes);
-    return { ...failed, summary: `${unreadOutputLine(input.run_id)}\n\n${failed.summary}` };
+    const problem = problemOf(err);
+    return {
+      ...errorResult(problem, context.apiNotes),
+      summary: unreadOutputSummary(input.run_id, problem),
+    };
   }
 
   switch (state.state) {
@@ -400,7 +407,13 @@ export async function showMthdsRunImages(
     return emptyWalkResult(runId);
   }
 
-  const walk = await walkCandidates(client, context, selection.selected, candidates.length);
+  const walk = await walkCandidates(
+    client,
+    context,
+    selection.selected,
+    candidates.length,
+    budgetFrom,
+  );
 
   // A whole-request refusal — the resolve route rejecting the credential, a
   // plan limit, an unreachable host — is not about one picture, and when it
@@ -553,12 +566,12 @@ async function walkCandidates(
   context: ImagesContext,
   selected: ImageCandidate[],
   produced: number,
+  startedAt: number = Date.now(),
 ): Promise<Walk> {
   const entries: ShownImageEntry[] = [];
   const blocks: ContentImage[] = [];
   const allowHttp = allowsPlainHttp(context);
   const listed = selected.slice(0, MAX_IMAGE_CANDIDATE_ENTRIES);
-  const startedAt = Date.now();
   let attempts = 0;
   let spent = 0;
   let stopped = false;
@@ -689,7 +702,7 @@ async function walkCandidates(
     // block is PERMANENT: a block that can never render would sit in every
     // later prompt of the conversation. It is reachable rather than
     // theoretical, because nothing between an upload and a stored object
-    // enforces a minimum length: `/v1/upload` declares a maximum only, the
+    // enforces a minimum length: the upload grant declares a maximum only, the
     // SDK derives the content type from the filename, and the runtime's
     // storage interface takes the bytes as given. So it is withheld with a
     // reason, like every other picture that cannot be shown.
