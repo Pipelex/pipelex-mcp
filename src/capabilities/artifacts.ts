@@ -1,4 +1,3 @@
-import { constants as bufferConstants } from "node:buffer";
 import { promises as fs } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
@@ -36,7 +35,6 @@ import {
 } from "./run.js";
 import type { FailedRunState } from "./run.js";
 import {
-  LINKED_RESULT_BOUNDS,
   allowsPlainHttp,
   argumentProblem,
   asOneLine,
@@ -47,6 +45,7 @@ import {
   faultsProblem,
   fetchItemProblem,
   formatBytes,
+  isLinkedArtifact,
   problemLine,
   problemOf,
   problemSchema,
@@ -57,6 +56,7 @@ import {
   withStoredTextConcepts,
 } from "./shared.js";
 import type { ApiConfig, ApiNotes, ResultLinksClient, StoredTextShape } from "./shared.js";
+import { WORKSHOP_TOOL_NAMES } from "./tool-names.js";
 import { errorMessage, resolveSaveDir } from "./workspace-boundary.js";
 
 /**
@@ -145,29 +145,36 @@ export const DOWNLOAD_MAX_FILE_BYTES = DEFAULT_ARTIFACT_MAX_BYTES;
 export const DOWNLOAD_MAX_TOTAL_BYTES = DEFAULT_DOWNLOAD_MAX_TOTAL_BYTES;
 
 /**
- * The most bytes an output handed back by reference may hold. The SDK decodes
- * it into one JavaScript string, so it is also held to the longest string the
- * runtime takes: past that, the SDK would download it whole and then call it
- * unreadable. N bytes of UTF-8 never decode to more than N string units.
+ * The most bytes an output handed back by reference may hold, so that reading
+ * an ordinary one does not end the process: the SDK parses its text into objects many times
+ * the text's size, and past V8's heap limit Node aborts, which nothing catches.
+ *
+ * Measured on Node 24.17 in a process held to a 2 GiB heap
+ * (`--max-old-space-size=2048`), about what a small machine gets: a call reading
+ * an output at this bound, then each concept artifact at
+ * `LINKED_RESULT_BOUNDS.maxBytes`, all made of objects of a few bytes, completes,
+ * even where a number of sixteen digits makes the SDK read them the slow way and
+ * a character outside Latin-1 doubles the text. Concept artifacts at 48 MiB each
+ * abort it, and so, at 32 MiB already, does a list of nothing but empty objects.
+ * Change either bound, or how `main_stuff.json` is written (`writeOutputFile`),
+ * only with a new measurement.
  */
-export const DOWNLOAD_MAX_LINKED_BYTES = Math.min(
-  DOWNLOAD_MAX_FILE_BYTES,
-  bufferConstants.MAX_STRING_LENGTH,
-);
+export const DOWNLOAD_MAX_LINKED_BYTES = 48 * 1024 * 1024;
 
 /**
- * The most bytes each concept artifact handed back by reference may hold. The
- * working memory holds the output too, so this is above the bound of the tools
- * that answer a host, and below {@link DOWNLOAD_MAX_LINKED_BYTES} because it is
- * a second copy of the output in memory, read only to tell a stored text from
- * a stored file. Past it, they are told by shape.
+ * How long the read of an output handed back by reference may take, connection
+ * to last byte: time for one at {@link DOWNLOAD_MAX_LINKED_BYTES} to arrive at
+ * about 1.4 Mbit/s. The SDK's own 120 s would ask for more than twice that rate,
+ * and the 60 s of the tools that answer a host for far more.
  */
-export const DOWNLOAD_MAX_CONCEPT_BYTES = 128 * 1024 * 1024;
+export const DOWNLOAD_LINKED_TIMEOUT_MS = 5 * 60_000;
 
 export const mthdsDownloadArtifactsInputSchema = {
   run_id: z
     .string()
-    .describe("The durable run id returned by mthds_run — the run to save to disk."),
+    .describe(
+      `The durable run id returned by ${WORKSHOP_TOOL_NAMES.run} — the run to save to disk.`,
+    ),
   dir: z
     .string()
     .optional()
@@ -246,7 +253,7 @@ const artifactsStructuredContentSchema = z.object({
     .enum(["running", "completed", "failed"])
     .optional()
     .describe(
-      'The run lookup outcome, as mthds_run_results reports it: "running" (nothing to save yet), "completed" (saved below), "failed" (a failed run produces nothing to save).',
+      `The run lookup outcome, as ${WORKSHOP_TOOL_NAMES.runResults} reports it: "running" (nothing to save yet), "completed" (saved below), "failed" (a failed run produces nothing to save).`,
     ),
   retry_after_seconds: z
     .number()
@@ -259,7 +266,7 @@ const artifactsStructuredContentSchema = z.object({
   run_error: runErrorSchema
     .optional()
     .describe(
-      'State "failed" only, when the run stored one — the run\'s own problem, as mthds_run_results carries it.',
+      `State "failed" only, when the run stored one — the run's own problem, as ${WORKSHOP_TOOL_NAMES.runResults} carries it.`,
     ),
   scope: z
     .enum(["main_stuff", "working_memory"])
@@ -505,11 +512,13 @@ export async function downloadMthdsArtifacts(
   } catch (err) {
     return errorResult(problemOf(err), context.apiNotes);
   }
-  // An output handed back by reference is read whole, since it goes to the
-  // disk and not into the answer.
+  // An output handed back by reference is read past the bound of the tools
+  // that answer a host, since it goes to the disk and not into the answer.
+  const byReference = isLinkedArtifact(state, "main_stuff");
   try {
     state = await followResultLinks(client, state, DOWNLOAD_RESULT_ARTIFACTS, {
       maxBytes: DOWNLOAD_MAX_LINKED_BYTES,
+      timeoutMs: DOWNLOAD_LINKED_TIMEOUT_MS,
       allowHttp,
     });
   } catch (err) {
@@ -521,10 +530,7 @@ export async function downloadMthdsArtifacts(
   }
   // A concept read that fails never fails the download: its stored texts are
   // told by shape.
-  const read = await withStoredTextConcepts(client, state, allowHttp, {
-    ...LINKED_RESULT_BOUNDS,
-    maxBytes: DOWNLOAD_MAX_CONCEPT_BYTES,
-  });
+  const read = await withStoredTextConcepts(client, state, allowHttp);
   state = read.state;
   const conceptsProblem = read.conceptsProblem;
 
@@ -583,22 +589,27 @@ export async function downloadMthdsArtifacts(
   // and only when this call created it; the default location gets it on the
   // topmost directory created there, `runs/` the first time.
   let marked: string | undefined;
-  if (target.created !== undefined) {
-    const markedDir = input.dir === undefined ? target.created : target.dir;
-    const failure = await markGenerated(markedDir, path.relative(target.root, markedDir));
+  let undoDirectories = async (): Promise<void> => {};
+  const { created } = target;
+  if (created !== undefined) {
+    const markedDir = input.dir === undefined ? created : target.dir;
+    marked = path.relative(target.root, markedDir);
+    undoDirectories = () => removeCreatedDirectories(target.dir, created, markedDir);
+    const failure = await markGenerated(markedDir, marked);
     if (failure !== undefined) {
-      await removeCreatedDirectories(target.dir, target.created);
+      await undoDirectories();
       return errorResult(failure, context.apiNotes);
     }
-    marked = path.relative(target.root, markedDir);
   }
 
   // The output goes first, so it always takes its own name: a stored file
   // whose name would collide with it is the one the SDK suffixes. A directory
   // that cannot take one small JSON file will not take the downloads either,
-  // so a failure here stops the save before anything is fetched.
-  const written = await writeOutputFile(target.dir, mainStuff, dir);
+  // so a failure here stops the save before anything is fetched, and takes
+  // back the directories this call created.
+  const written = await writeOutputFile(target.dir, mainStuff, dir, byReference);
   if (!written.ok) {
+    await undoDirectories();
     return errorResult(written.problem, context.apiNotes);
   }
   const output: SavedOutput = {
@@ -714,24 +725,47 @@ function writeFailedProblem(
 }
 
 /**
- * Undo the directories a save created when it could not mark them: from
- * `dir` up to `created` inclusive, each removed only while empty, so a retry
- * creates them again and marks them rather than finding them unmarked and
- * leaving them so. Best effort: a directory that is not empty, or will not
- * go, stops the climb and stays.
+ * Undo the directories a save created when it could not mark them or could not
+ * write the output into them: from `dir` up to `created` inclusive, each
+ * removed only while it holds nothing, or nothing but the mark in `markedDir`,
+ * so a retry creates them again and marks them rather than finding them
+ * unmarked and leaving them so. Best effort: a directory that holds anything
+ * else, such as another save's run, or will not go, stops the climb and stays,
+ * still marked.
  */
-async function removeCreatedDirectories(dir: string, created: string): Promise<void> {
+async function removeCreatedDirectories(
+  dir: string,
+  created: string,
+  markedDir: string,
+): Promise<void> {
   let current = dir;
   for (;;) {
+    const unmarked = current === markedDir && (await removeLoneMark(current));
     try {
       await fs.rmdir(current);
     } catch {
+      // Something landed in it since its mark was removed.
+      if (unmarked) await markGenerated(current, current);
       return;
     }
     if (current === created) return;
     const parent = path.dirname(current);
     if (parent === current) return;
     current = parent;
+  }
+}
+
+/** Remove the mark of `dir`, whole or cut short by a failed write, when it is the only thing there; whether it did. */
+async function removeLoneMark(dir: string): Promise<boolean> {
+  const mark = path.join(dir, ".gitignore");
+  try {
+    const entries = await fs.readdir(dir);
+    if (entries.length !== 1 || entries[0] !== ".gitignore") return false;
+    if (!GENERATED_DIRECTORY_GITIGNORE.startsWith(await fs.readFile(mark, "utf8"))) return false;
+    await fs.unlink(mark);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -749,26 +783,12 @@ function withMarkNote(result: ArtifactsResult, marked: string | undefined): Arti
 type OutputWrite = { ok: true; path: string; size: number } | { ok: false; problem: Problem };
 
 /**
- * The text of `main_stuff.json`: indented, or compact when the indented text
- * would be longer than the runtime's longest string, which a large output of
- * small, deeply nested values reaches well before its own size does. Throws
- * when neither can be written.
- */
-function outputFileText(mainStuff: unknown): string {
-  try {
-    return `${stringifyExactJson(mainStuff, 2)}\n`;
-  } catch (err) {
-    if (!(err instanceof RangeError)) throw err;
-    return `${stringifyExactJson(mainStuff)}\n`;
-  }
-}
-
-/**
- * Write the run's main output into `dir` as `main_stuff.json`, formatted for a
- * person (`outputFileText`) and otherwise exactly as the API returned it — the
- * storage references and their expiring links included, since the file is a
- * record of the run and the verdict is what maps each reference to its saved
- * file.
+ * Write the run's main output into `dir` as `main_stuff.json`, exactly as
+ * the API returned it but for its whitespace: indented for a person, or compact
+ * when it came by reference (`byReference`), since indenting a large output of
+ * small values takes many times its size in memory. The storage references and
+ * their expiring links are in it, since the file is a record of the run and the
+ * verdict is what maps each reference to its saved file.
  *
  * The rule is the download tool's own: never overwrite. The file is created
  * exclusively (`wx`) and a taken name gets a numeric suffix
@@ -782,10 +802,12 @@ async function writeOutputFile(
   dir: string,
   mainStuff: unknown,
   requestedDir: string,
+  byReference: boolean,
 ): Promise<OutputWrite> {
   let bytes: Buffer;
   try {
-    bytes = Buffer.from(outputFileText(mainStuff), "utf8");
+    const text = stringifyExactJson(mainStuff, byReference ? undefined : 2);
+    bytes = Buffer.from(`${text}\n`, "utf8");
   } catch (err) {
     return {
       ok: false,
@@ -1034,7 +1056,7 @@ function runningResult(runId: string, retryAfterSeconds: number | null): Artifac
       state: "running",
       retry_after_seconds: retryAfterSeconds,
     },
-    summary: `Run \`${runId}\` has no result yet — it is still running, so there is nothing to save. Check again in ~${seconds}s with \`mthds_run_status\`, then call this tool once it is COMPLETED.`,
+    summary: `Run \`${runId}\` has no result yet — it is still running, so there is nothing to save. Check again in ~${seconds}s with \`${WORKSHOP_TOOL_NAMES.runStatus}\`, then call this tool once it is COMPLETED.`,
   };
 }
 

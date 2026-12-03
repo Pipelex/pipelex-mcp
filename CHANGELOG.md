@@ -7,7 +7,7 @@ This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the
 ### Added
 
 - **The audio model categories in `mthds_models`**: `category` takes `transcription`, for a PipeTranscribe, and `speech_gen`, for a PipeSpeechGen, to list the deck or to check a reference, and a listing of every category includes both. A runner older than protocol 2.1.0 refuses them as a filter. `mthds_prepare_inputs` uploads an audio input only from the `@pipelex/sdk` release that knows audio inputs, which this version does not pin yet, and refuses a method that has one until then.
-- **A run whose output is too large for one answer**: when the platform hands a run's output or usage records back by reference, `mthds_run_results`, `mthds_show_images` and `mthds_download_artifacts` now read them, where they used to fail because the output was missing. The first two read up to 32 MiB each and leave what they read that way out of `_meta`; past that, the result says the run completed and to save it with `mthds_download_artifacts`, which saves it whole up to about 512 MiB.
+- **A run whose output is too large for one answer**: when the platform hands a run's output or usage records back by reference, `mthds_run_results`, `mthds_show_images` and `mthds_download_artifacts` now read them, where they used to fail because the output was missing. The first two read up to 32 MiB each and leave what they read that way out of `_meta`; past that, the result says the run completed and to save it with `mthds_download_artifacts`, which saves one up to 48 MiB that arrives within five minutes, on one line rather than indented. The summary of `mthds_run_results` says that the `public_url` links inside an output read this way may have expired already.
 
 ### Changed
 
@@ -18,6 +18,7 @@ This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the
 ### Fixed
 
 - **An output holding an integer past `Number.MAX_SAFE_INTEGER`**: `mthds_run_results` shows it as its digits in a string, where the call failed or was never answered, and `mthds_download_artifacts` saves it as the number it is, where it failed after creating the folder.
+- **A save whose `main_stuff.json` cannot be written** no longer leaves behind the folder it created and its `.gitignore`.
 
 ## [0.29.1] - 2026-11-28
 

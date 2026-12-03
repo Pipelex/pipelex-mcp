@@ -2219,7 +2219,9 @@ export function formatBytes(bytes: number): string {
  * The SDK's own bound is 1 GiB and `getRunResult` takes no other, so each read
  * asks for the links untouched and follows the ones it needs through
  * {@link followResultLinks}. Saving a run to disk is the one use that needs a
- * larger file, and `mthds_download_artifacts` states its own bound.
+ * larger output and more time, and `mthds_download_artifacts` states its own
+ * bounds for it; the concept facts it reads beside the output stay within these.
+ * `maxBytes` is part of what those were measured with (`DOWNLOAD_MAX_LINKED_BYTES`).
  */
 export const LINKED_RESULT_BOUNDS = {
   maxBytes: 32 * 1024 * 1024,

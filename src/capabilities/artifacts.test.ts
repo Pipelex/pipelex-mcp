@@ -1,4 +1,4 @@
-import { promises as fs } from "node:fs";
+import { mkdirSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -1364,6 +1364,53 @@ describe("downloadMthdsArtifacts", () => {
 
       expect(retried.structuredContent.status).toBe("ok");
       expect(await readMark(root, "work", "assets", "run-1")).toBe("*\n");
+    });
+
+    it("leaves nothing behind when the output cannot be written, so a retry marks what it creates", async () => {
+      const root = await makeTempDir();
+      await fs.mkdir(path.join(root, "work"));
+      // An output JSON cannot write fails after the directories were created and marked.
+      const unwritable = {
+        toJSON() {
+          throw new Error("no JSON text");
+        },
+      };
+      const { client, requests } = fakeClient(completedState(unwritable));
+
+      for (const dir of ["work/assets/run-1", undefined]) {
+        const result = await downloadMthdsArtifacts(
+          { run_id: RUN_ID, ...(dir === undefined ? {} : { dir }) },
+          contextIn(root, client),
+        );
+
+        expect(result.structuredContent.problem).toMatchObject({
+          code: "client.write_failed",
+          params: { reason: "not_serializable" },
+        });
+        expect(await fs.readdir(root)).toEqual(["work"]);
+        expect(await fs.readdir(path.join(root, "work"))).toEqual([]);
+      }
+      expect(requests).toEqual([]);
+    });
+
+    it("keeps a created directory, mark included, when something else landed in it", async () => {
+      const root = await makeTempDir();
+      // Another save lands in runs/ while this output is being written.
+      const unwritable = {
+        toJSON() {
+          mkdirSync(path.join(root, "runs", "another-run"));
+          throw new Error("no JSON text");
+        },
+      };
+      const { client } = fakeClient(completedState(unwritable));
+
+      await downloadMthdsArtifacts({ run_id: RUN_ID }, contextIn(root, client));
+
+      expect((await fs.readdir(path.join(root, "runs"))).sort()).toEqual([
+        ".gitignore",
+        "another-run",
+      ]);
+      expect(await readMark(root, "runs")).toBe("*\n");
     });
 
     it("marks nothing when the run has nothing to save yet", async () => {

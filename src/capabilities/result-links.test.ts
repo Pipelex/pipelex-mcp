@@ -1,4 +1,3 @@
-import { constants as bufferConstants } from "node:buffer";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -7,7 +6,7 @@ import type { FollowArtifactLinksOptions, RunResultState, RunResults } from "@pi
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  DOWNLOAD_MAX_CONCEPT_BYTES,
+  DOWNLOAD_LINKED_TIMEOUT_MS,
   DOWNLOAD_MAX_LINKED_BYTES,
   downloadMthdsArtifacts,
 } from "./artifacts.js";
@@ -21,7 +20,7 @@ import {
   createPipelexApiClient,
   withStoredTextConcepts,
 } from "./shared.js";
-import { STORED_REPORT } from "./stored-text-fixtures.js";
+import { PICTURE_URI, STORED_REPORT, workingMemoryFor } from "./stored-text-fixtures.js";
 
 /**
  * The results the platform hands back by reference (`artifact_links`), read by
@@ -155,49 +154,97 @@ describe("mthds_run_results over an output handed back by reference", () => {
     expect(await fs.readdir(root)).toEqual([]);
   });
 
-  it("gives the usage records and the concept facts what the output left of one budget", async () => {
-    const timeouts: Record<string, number | undefined> = {};
+  /**
+   * Read a run whose output and usage records are both linked, on a clock that
+   * each read moves by what `seconds` says it takes, and a usage link that
+   * stalls: what time each read was given, in order.
+   */
+  async function readOnAClock(seconds: { output: number; concepts: number }) {
+    const order: [string, number | undefined][] = [];
     let now = 1_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => now);
-    const reads: (readonly string[] | undefined)[] = [];
     const client = {
       getRunResult: (_runId: string, options?: { artifacts?: readonly string[] }) => {
-        reads.push(options?.artifacts);
+        const concepts = options?.artifacts?.includes("working_memory") === true;
+        if (concepts) {
+          order.push(["concepts", undefined]);
+          now += seconds.concepts * 1000;
+        }
         return Promise.resolve({
           state: "completed",
           pipeline_run_id: RUN_ID,
-          result: {
-            pipeline_run_id: RUN_ID,
-            main_stuff: null,
-            tokens_usages: null,
-            artifact_links: {
-              main_stuff: linkTo("main.json"),
-              tokens_usages: linkTo("usage.json"),
-            },
-          } as unknown as RunResults,
+          result: (concepts
+            ? {
+                pipeline_run_id: RUN_ID,
+                working_memory: workingMemoryFor("native.Markdown", STORED_REPORT),
+              }
+            : {
+                pipeline_run_id: RUN_ID,
+                main_stuff: null,
+                tokens_usages: null,
+                artifact_links: {
+                  main_stuff: linkTo("main.json"),
+                  tokens_usages: linkTo("usage.json"),
+                },
+              }) as unknown as RunResults,
         } as RunResultState);
       },
       followArtifactLinks: (results: RunResults, options?: FollowArtifactLinksOptions) => {
-        timeouts[(options?.artifacts ?? []).join()] = options?.timeoutMs;
+        order.push([(options?.artifacts ?? []).join(), options?.timeoutMs]);
         if (options?.artifacts?.includes("main_stuff") === true) {
-          now += 50_000;
+          now += seconds.output * 1000;
           return Promise.resolve({ ...results, main_stuff: STORED_REPORT } as RunResults);
         }
-        now += 10_000;
         return Promise.reject(new Error("stalled"));
       },
     } as unknown as NonNullable<RunContext["client"]>;
-
     const result = await getMthdsRunResults({ run_id: RUN_ID }, { ...CONTEXT, client });
+    return { result, order };
+  }
 
-    expect(timeouts).toEqual({ main_stuff: 60_000, tokens_usages: 10_000 });
-    // Nothing is left for the concept facts, so they are not read at all.
-    expect(reads).toHaveLength(1);
+  it("reads the concept facts before the usage records, which get what is left of one budget", async () => {
+    const { result, order } = await readOnAClock({ output: 45, concepts: 5 });
+
+    expect(order).toEqual([
+      ["main_stuff", 60_000],
+      ["concepts", undefined],
+      ["tokens_usages", 10_000],
+    ]);
+    // The stalled usage link costs the totals alone: the stored text is told by its concept.
+    expect(result.structuredContent).toMatchObject({
+      status: "ok",
+      stored_texts: [{ uri: STORED_REPORT.url }],
+      usage: { state: "unavailable" },
+    });
+    expect(result.summary).not.toContain("concept facts");
+    expect(result.summary).toContain("usage records were handed back by reference");
+  });
+
+  it("requests neither the concept facts nor the usage records once the output spent the budget", async () => {
+    const { result, order } = await readOnAClock({ output: 60, concepts: 0 });
+
+    expect(order).toEqual([["main_stuff", 60_000]]);
     expect(result.structuredContent).toMatchObject({
       status: "ok",
       usage: { state: "unavailable" },
     });
     expect(result.summary).toContain("client.timeout");
+  });
+
+  it("says the links inside an output read by reference may have expired already", async () => {
+    const output = { url: PICTURE_URI, public_url: "https://signed.example/cover.png" };
+    stubRun(
+      { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
+      { "/main.json": json(output) },
+    );
+    const linked = await getMthdsRunResults({ run_id: RUN_ID }, CONTEXT);
+    stubRun({ main_stuff: output }, {});
+    const inline = await getMthdsRunResults({ run_id: RUN_ID }, CONTEXT);
+
+    expect(linked.summary).toContain("may have expired already");
+    expect(linked.summary).not.toContain("expire within the hour");
+    expect(inline.summary).toContain("expire within the hour");
+    expect(inline.summary).not.toContain("may have expired already");
   });
 
   it("answers the output when the usage records alone cannot be read, and says so", async () => {
@@ -302,7 +349,7 @@ describe("mthds_download_artifacts over an output handed back by reference", () 
     expect(JSON.parse(await fs.readFile(path.join(root, saved), "utf8"))).toEqual(output);
   });
 
-  it("holds the output to what one string can hold, and passes the plain-http rule", async () => {
+  it("holds the output to its own bounds, and passes the plain-http rule", async () => {
     const followed: (FollowArtifactLinksOptions | undefined)[] = [];
     const client: ArtifactClient = {
       getRunResult: () =>
@@ -330,30 +377,65 @@ describe("mthds_download_artifacts over an output handed back by reference", () 
     );
 
     expect(followed).toEqual([
-      { artifacts: ["main_stuff"], maxBytes: DOWNLOAD_MAX_LINKED_BYTES, allowHttp: true },
+      {
+        artifacts: ["main_stuff"],
+        maxBytes: DOWNLOAD_MAX_LINKED_BYTES,
+        timeoutMs: DOWNLOAD_LINKED_TIMEOUT_MS,
+        allowHttp: true,
+      },
     ]);
-    expect(DOWNLOAD_MAX_LINKED_BYTES).toBeLessThanOrEqual(bufferConstants.MAX_STRING_LENGTH);
+    // What mthds_run_results says when it sends a caller here: a larger limit, and more time.
+    expect(DOWNLOAD_MAX_LINKED_BYTES).toBeGreaterThan(LINKED_RESULT_BOUNDS.maxBytes);
+    expect(DOWNLOAD_LINKED_TIMEOUT_MS).toBeGreaterThan(LINKED_RESULT_BOUNDS.timeoutMs);
   });
 
-  it("saves an output compact when its indented text would pass the longest string", async () => {
-    // Each number sits on its own line behind 180 spaces of indentation, at a depth the SDK reads.
-    const depth = 90;
-    const count = Math.ceil(bufferConstants.MAX_STRING_LENGTH / (2 * depth)) + 1;
-    const compact = `${"[".repeat(depth)}${Array(count).fill("1").join(",")}${"]".repeat(depth)}`;
+  it("refuses an output past its bound, saying the run completed and leaving nothing on disk", async () => {
+    const root = await makeTempDir();
     stubRun(
       { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
-      { "/main.json": () => new Response(compact) },
+      {
+        "/main.json": json(
+          { text: "x" },
+          { "content-length": String(DOWNLOAD_MAX_LINKED_BYTES + 1) },
+        ),
+      },
     );
-    const root = await makeTempDir();
 
     const result = await downloadMthdsArtifacts({ run_id: RUN_ID }, { ...CONTEXT, saveRoot: root });
 
-    expect(result.structuredContent).toMatchObject({ status: "ok", state: "completed" });
-    const saved = result.structuredContent.output?.path ?? "";
-    expect((await fs.readFile(path.join(root, saved), "utf8")) === `${compact}\n`).toBe(true);
-  }, 60_000);
+    expect(result.structuredContent).toMatchObject({
+      status: "error",
+      problem: {
+        code: "client.download_limit_exceeded",
+        params: { limit: DOWNLOAD_MAX_LINKED_BYTES },
+      },
+    });
+    expect(result.summary).toContain("completed, but its output is too large");
+    expect(result.summary).toContain("Nothing was saved.");
+    expect(await fs.readdir(root)).toEqual([]);
+  });
 
-  it("reads the concept facts past the bound of the other tools", async () => {
+  it("writes an output read by reference on one line, and an inline one indented", async () => {
+    const output = { rows: [{ a: 1 }, { a: 2 }] };
+    const save = async (): Promise<string> => {
+      const root = await makeTempDir();
+      const result = await downloadMthdsArtifacts(
+        { run_id: RUN_ID },
+        { ...CONTEXT, saveRoot: root },
+      );
+      return fs.readFile(path.join(root, result.structuredContent.output?.path ?? ""), "utf8");
+    };
+
+    stubRun(
+      { main_stuff: null, artifact_links: { main_stuff: linkTo("main.json") } },
+      { "/main.json": json(output) },
+    );
+    expect(await save()).toBe(`${JSON.stringify(output)}\n`);
+    stubRun({ main_stuff: output }, {});
+    expect(await save()).toBe(`${JSON.stringify(output, null, 2)}\n`);
+  });
+
+  it("holds the concept facts to the bound of the other tools", async () => {
     const followed: (FollowArtifactLinksOptions | undefined)[] = [];
     const client: ArtifactClient = {
       getRunResult: (_runId, options) =>
@@ -383,8 +465,7 @@ describe("mthds_download_artifacts over an output handed back by reference", () 
     );
 
     expect(followed).toHaveLength(1);
-    expect(followed[0]?.maxBytes).toBe(DOWNLOAD_MAX_CONCEPT_BYTES);
-    expect(DOWNLOAD_MAX_CONCEPT_BYTES).toBeGreaterThan(LINKED_RESULT_BOUNDS.maxBytes);
+    expect(followed[0]?.maxBytes).toBe(LINKED_RESULT_BOUNDS.maxBytes);
   });
 });
 
