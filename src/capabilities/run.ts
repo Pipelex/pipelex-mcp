@@ -42,7 +42,6 @@ import {
   MAX_IMAGE_CANDIDATE_ENTRIES,
   METHOD_REF_GRAMMAR,
   argumentProblem,
-  buildApiConfig,
   createPipelexApiClient,
   faultsProblem,
   filesSentSchema,
@@ -62,16 +61,23 @@ import {
   validateRunIdRequest,
   withFilesSent,
   storedTextsByShape,
+  LINKED_RESULT_BOUNDS,
+  allowsPlainHttp,
+  problemLine,
+  buildArtifactFetchConfig,
+  followResultLinks,
+  isLinkedArtifact,
   withStoredTextConcepts,
   failedBeforeSending,
   markUnsent,
   withTooLargeNote,
 } from "./shared.js";
 import type {
-  ApiConfig,
   ApiNotes,
+  ArtifactFetchConfig,
   FileResolver,
   MethodTreeToSend,
+  ResultLinksClient,
   SubmittedFileInput,
 } from "./shared.js";
 import { methodTreeLimitsOf } from "./tree-limits.js";
@@ -257,7 +263,7 @@ const runUsageSchema = z.object({
   state: z
     .enum(["records", "no_inference", "unavailable"])
     .describe(
-      'Which reading the totals describe — read it first: "records" (inference calls were recorded), "no_inference" (the run made no inference, so the cost is 0), "unavailable" (the run reported no usage; the totals are null and assembly_error says whether that is because usage assembly broke).',
+      'Which reading the totals describe — read it first: "records" (inference calls were recorded), "no_inference" (the run made no inference, so the cost is 0), "unavailable" (the run reported no usage, or its records could not be read, which the summary says; the totals are null and assembly_error says whether that is because usage assembly broke).',
     ),
   cost_usd: z
     .number()
@@ -532,7 +538,7 @@ export interface RunResultsResult {
 }
 
 /** The slice of `PipelexApiClient` the run capabilities call (test seam). */
-interface RunClient {
+interface RunClient extends ResultLinksClient {
   start(options: PipelexStartOptions): Promise<PipelexRunResultStart>;
   getRunStatus(runId: string, options?: { signal?: AbortSignal }): Promise<RunRead>;
   getRunProgress(runId: string, options?: { signal?: AbortSignal }): Promise<RunProgress>;
@@ -541,7 +547,7 @@ interface RunClient {
   version?(): Promise<unknown>;
 }
 
-export interface RunContext extends ApiConfig, MethodVersionsAware, TreeLimitsAware {
+export interface RunContext extends ArtifactFetchConfig, MethodVersionsAware, TreeLimitsAware {
   client?: RunClient;
   /** Reads `{ path }` items and `method_dir` from disk; the workshop always sets it, and without one both are refused. */
   resolver?: FileResolver;
@@ -552,7 +558,7 @@ export interface RunContext extends ApiConfig, MethodVersionsAware, TreeLimitsAw
 }
 
 export function buildRunContext(env = process.env): RunContext {
-  return buildApiConfig(env);
+  return buildArtifactFetchConfig(env);
 }
 
 /** Request-shape checks on the mthds_run input, after `{ path }` resolution. */
@@ -933,12 +939,13 @@ export function resultsResult(
   state: RunResultState,
   failedRead?: RunRead,
   conceptsProblem?: Problem,
+  linked?: LinkedArtifacts,
 ): RunResultsResult {
   switch (state.state) {
     case "running":
       return runningResult(state.pipeline_run_id, state.retry_after_seconds);
     case "completed":
-      return completedResult(state.pipeline_run_id, state.result, conceptsProblem);
+      return completedResult(state.pipeline_run_id, state.result, conceptsProblem, linked);
     case "failed":
       return failedResult(state, failedRead);
   }
@@ -959,6 +966,33 @@ function runningResult(runId: string, retryAfterSeconds: number | null): RunResu
 }
 
 /**
+ * Which artifacts of a results read the platform handed back by reference,
+ * being too large for its answer. They are read for what the result says of
+ * them, and never carried whole in it, `_meta` included.
+ */
+export interface LinkedArtifacts {
+  mainStuff: boolean;
+  tokensUsages: boolean;
+  /** Why the usage records could not be read, when they could not. */
+  usageProblem?: Problem;
+}
+
+/**
+ * The line that opens the summary of a call whose run completed with an output
+ * handed back by reference that could not be read here. The problem's own
+ * rendering follows it.
+ */
+export function unreadOutputLine(runId: string): string {
+  return `Run \`${runId}\` completed, but its output is too large to travel in the results answer and could not be read from storage here. \`mthds_download_artifacts\` with this run id saves it to disk as \`main_stuff.json\`.`;
+}
+
+/** The sentences that say what a result leaves out because it was handed back by reference. */
+function linkedNote(linked: LinkedArtifacts | undefined): string | undefined {
+  if (linked?.usageProblem === undefined) return undefined;
+  return `The run's usage records were handed back by reference and could not be read, so its usage is unknown here: ${problemLine(linked.usageProblem)}`;
+}
+
+/**
  * A completed result. `conceptsProblem` is the problem of a concept read that
  * failed (`withStoredTextConcepts`), named in the summary when the stored
  * texts had to be told by shape.
@@ -967,6 +1001,7 @@ function completedResult(
   runId: string,
   result: RunResults,
   conceptsProblem?: Problem,
+  linked?: LinkedArtifacts,
 ): RunResultsResult {
   // The SDK guarantees a non-null main_stuff on a completed run (it throws
   // MissingMainStuffError otherwise); reaching here without one is a contract
@@ -1060,8 +1095,9 @@ function completedResult(
       candidates.length,
       texts,
       byShape.size === 0 ? undefined : conceptsUnreadNote(conceptsProblem),
+      linkedNote(linked),
     ),
-    mainStuff: result.main_stuff,
+    ...(linked?.mainStuff === true ? {} : { mainStuff: result.main_stuff }),
     // Both ride `_meta` like mainStuff: the full per-call list, and the
     // per-pipe rollup for a future detailed-cost surface. Kept off the
     // model-facing channels so they cost no model tokens now. Absent when the
@@ -1069,7 +1105,7 @@ function completedResult(
     ...(result.tokens_usages == null
       ? {}
       : {
-          tokensUsages: result.tokens_usages,
+          ...(linked?.tokensUsages === true ? {} : { tokensUsages: result.tokens_usages }),
           usageByPipe: projectUsageByPipe(usage.by_pipe),
         }),
   };
@@ -1087,6 +1123,7 @@ function completedSummary(
   imageCandidates: number,
   texts: readonly ListedStoredText[],
   shapeNote: string | undefined,
+  usageNote: string | undefined,
 ): string {
   const fence =
     typeof bounded === "string"
@@ -1105,6 +1142,7 @@ function completedSummary(
     saveNote(storedFiles, texts.length, truncated),
   ].filter((sentence): sentence is string => sentence !== undefined);
   if (stored.length > 0) parts.push(stored.join(" "));
+  if (usageNote !== undefined) parts.push(usageNote);
   return parts.join("\n\n");
 }
 
@@ -1497,19 +1535,38 @@ export async function getMthdsRunResults(
 
   let state: RunResultState;
   let conceptsProblem: Problem | undefined;
+  let linked: LinkedArtifacts;
   try {
     // The stored texts stay references: the SDK would load each one into the
     // output by default, putting back into a model's context what the runtime
     // kept out of it. A concept read that fails never fails the call: the
     // output is in hand, and its stored texts are told by shape.
     const client = runClient(context);
-    ({ state, conceptsProblem } = await withStoredTextConcepts(
-      client,
-      await client.getRunResult(input.run_id, {
-        artifacts: RUN_RESULTS_ARTIFACTS,
-        loadStoredTexts: false,
-      }),
-    ));
+    const read = await client.getRunResult(input.run_id, {
+      artifacts: RUN_RESULTS_ARTIFACTS,
+      loadStoredTexts: false,
+      followArtifactLinks: false,
+    });
+    const bounds = { ...LINKED_RESULT_BOUNDS, allowHttp: allowsPlainHttp(context) };
+    linked = {
+      mainStuff: isLinkedArtifact(read, "main_stuff"),
+      tokensUsages: isLinkedArtifact(read, "tokens_usages"),
+    };
+    let whole: RunResultState;
+    try {
+      whole = await followResultLinks(client, read, ["main_stuff"], bounds);
+    } catch (err) {
+      const failed = resultsErrorResult(problemOf(err), context);
+      return { ...failed, summary: `${unreadOutputLine(input.run_id)}\n\n${failed.summary}` };
+    }
+    // The output is in hand, so usage records that cannot be read cost their
+    // totals alone.
+    try {
+      whole = await followResultLinks(client, whole, ["tokens_usages"], bounds);
+    } catch (err) {
+      linked.usageProblem = problemOf(err);
+    }
+    ({ state, conceptsProblem } = await withStoredTextConcepts(client, whole, bounds.allowHttp));
   } catch (err) {
     return resultsErrorResult(problemOf(err), context);
   }
@@ -1523,7 +1580,7 @@ export async function getMthdsRunResults(
   // cannot read, `client.response_unreadable` of the 200 it came on, naming
   // the run.
   try {
-    return resultsResult(state, failedRead, conceptsProblem);
+    return resultsResult(state, failedRead, conceptsProblem, linked);
   } catch (err) {
     return resultsErrorResult(
       buildProblem(
@@ -1625,7 +1682,8 @@ export function runResultsToolResult(result: RunResultsResult) {
     // unbounded main output, the FULL per-call token-usage list, and the
     // per-pipe usage rollup ride `_meta`, never structuredContent, so the model
     // never pays their tokens while a raw MCP consumer can still retain them.
-    // Keys mirror the API field names (usage_by_pipe is the SDK's per-pipe
+    // An output or a usage list the platform handed back by reference is left
+    // out, being too large for an answer. Keys mirror the API field names (usage_by_pipe is the SDK's per-pipe
     // rollup, projected onto this tool's row shape).
     _meta: {
       main_stuff: result.mainStuff,

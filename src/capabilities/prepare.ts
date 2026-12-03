@@ -1,4 +1,4 @@
-import { InputPreparationError, UploadNotAllowedError } from "@pipelex/sdk";
+import { InputPreparationError, RejectedAssetError, UploadNotAllowedError } from "@pipelex/sdk";
 import type {
   MethodTreeSource,
   PrepareInputsRequest,
@@ -26,6 +26,7 @@ import {
 } from "./method-versions.js";
 import type { MethodVersionReport, MethodVersionsAware, SelectorPlan } from "./method-versions.js";
 import {
+  asOneLine,
   METHOD_REF_GRAMMAR,
   argumentProblem,
   bareMethodIdOf,
@@ -60,14 +61,13 @@ import type {
 import { methodTreeLimitsOf } from "./tree-limits.js";
 import type { TreeLimitsAware } from "./tree-limits.js";
 import { WORKSHOP_TOOL_NAMES } from "./tool-names.js";
-import { SizeGuardedPipelexApiClient } from "./upload-ceiling.js";
 
 /** What an upload is recorded as: a member's file, or a test input made for one method. */
 export const UPLOAD_KINDS = ["uploaded", "test"] as const satisfies readonly UploadKind[];
 
 /**
  * What every upload of one preparation is recorded as: the prepare request's
- * `upload` member, which the SDK sends with each `POST /v1/upload` of the
+ * `upload` member, which the SDK sends with each `POST /v1/upload/grant` of the
  * walk. A test file names the bare id of the method it was made for.
  */
 interface UploadMarking extends UploadKindOptions {
@@ -228,14 +228,7 @@ export function buildPrepareContext(env = process.env): PrepareContext {
 // constructor throws on a malformed base URL, and that must become the
 // result's problem, not reject the MCP handler.
 export function prepareClient(context: PrepareContext): PrepareClient {
-  return (
-    context.client ??
-    // Size-guarded: the upload walk (delegated to the SDK's prepareInputs)
-    // would otherwise learn an asset is too big only from the gateway's 413,
-    // after the whole payload had crossed the wire — and with a server message
-    // that cannot name the real limit. See upload-ceiling.ts.
-    createPipelexApiClient(context, SizeGuardedPipelexApiClient)
-  );
+  return context.client ?? createPipelexApiClient(context);
 }
 
 export async function prepareMthdsInputs(
@@ -447,11 +440,11 @@ async function requestPreparedInputs(
       );
     }
     // The SDK's problem, as it read the answer or the failure: its code, its
-    // domain and its retry verdict are relayed, never overridden. An input
-    // over the upload limit is the problem `upload-ceiling.ts` gives it, and
-    // a refused pipe selection the route's own, located at pipe_ref, and a
+    // domain and its retry verdict are relayed, never overridden. A file over
+    // the upload limit is the grant route's refusal, with the file named beside
+    // it, a refused pipe selection the route's own, located at pipe_ref, and a
     // request the tree sent inline made too large says so.
-    const sized = await withTooLargeNote(problemOf(err), err, request.tree, client);
+    const sized = await withTooLargeNote(uploadProblemOf(err), err, request.tree, client);
     const problem = await selectorFailure(sized, plan, methodVersionsOf(context));
     const failed = errorResult(problem, context);
     // A client that could not be built, or an argument refused before
@@ -464,6 +457,34 @@ async function requestPreparedInputs(
     plan,
     "prepared the inputs against the signature of",
   );
+}
+
+/**
+ * The problem of a failed preparation, with what the caller needs added to its
+ * `message` when the server refused a file as too large. The grant route
+ * measures the size the SDK declares and answers `request.too_large` before any
+ * byte is sent, and its problem gives the limit but not the file, which only the
+ * SDK's error names. The code, domain, retry and next step are kept as they came.
+ */
+function uploadProblemOf(err: unknown): Problem {
+  const problem = problemOf(err);
+  if (!(err instanceof RejectedAssetError) || err.reason !== "too_large") return problem;
+  const params: Record<string, unknown> = problem.params ?? {};
+  const limit = typeof params["limit"] === "number" ? params["limit"] : undefined;
+  const size = typeof params["size"] === "number" ? params["size"] : undefined;
+  // Exact bytes: a size just over its limit rounds to the limit's own figure.
+  const measured = [
+    size === undefined ? undefined : `The file is ${size} bytes.`,
+    limit === undefined ? undefined : `The server's limit is ${limit} bytes.`,
+  ];
+  const message = [
+    err.message,
+    ...measured,
+    "Shrink the file, or reference it by an http(s) URL instead.",
+  ]
+    .filter((sentence) => sentence !== undefined)
+    .join(" ");
+  return { ...problem, message: asOneLine(message) };
 }
 
 /**

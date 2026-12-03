@@ -33,6 +33,7 @@ import {
   asOneLine,
   buildArtifactFetchConfig,
   conceptsUnreadNote,
+  followResultLinks,
   createPipelexApiClient,
   faultsProblem,
   fetchItemProblem,
@@ -46,7 +47,7 @@ import {
   validateRunIdRequest,
   withStoredTextConcepts,
 } from "./shared.js";
-import type { ApiConfig, ApiNotes, StoredTextShape } from "./shared.js";
+import type { ApiConfig, ApiNotes, ResultLinksClient, StoredTextShape } from "./shared.js";
 import { errorMessage, resolveSaveDir } from "./workspace-boundary.js";
 
 /**
@@ -334,7 +335,7 @@ export interface ArtifactsResult {
 }
 
 /** The slice of `PipelexApiClient` this capability calls (test seam). */
-export interface ArtifactClient {
+export interface ArtifactClient extends ResultLinksClient {
   getRunResult(runId: string, options?: GetRunResultOptions): Promise<RunResultState>;
   /** Read once after a failed results arm, for when the run ended and its problem (`readFailedRun`). */
   getRunStatus(runId: string, options?: { signal?: AbortSignal }): Promise<RunRead>;
@@ -465,15 +466,25 @@ export async function downloadMthdsArtifacts(
   let conceptsProblem: Problem | undefined;
   try {
     client = artifactClient(context);
+    const allowHttp = allowsPlainHttp(context);
     // The stored texts stay references, as main_stuff.json records them: the
     // download saves each one as its own file instead. A concept read that
     // fails never fails the download: its stored texts are told by shape.
     ({ state, conceptsProblem } = await withStoredTextConcepts(
       client,
-      await client.getRunResult(input.run_id, {
-        artifacts: DOWNLOAD_RESULT_ARTIFACTS,
-        loadStoredTexts: false,
-      }),
+      // An output handed back by reference is read whole, since it goes to the
+      // disk and not into the answer, within the bound on any one saved file.
+      await followResultLinks(
+        client,
+        await client.getRunResult(input.run_id, {
+          artifacts: DOWNLOAD_RESULT_ARTIFACTS,
+          loadStoredTexts: false,
+          followArtifactLinks: false,
+        }),
+        DOWNLOAD_RESULT_ARTIFACTS,
+        { maxBytes: DOWNLOAD_MAX_FILE_BYTES, allowHttp },
+      ),
+      allowHttp,
     ));
   } catch (err) {
     return errorResult(problemOf(err), context.apiNotes);

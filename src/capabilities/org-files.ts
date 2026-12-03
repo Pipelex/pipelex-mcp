@@ -18,7 +18,6 @@ import {
 } from "./shared.js";
 import type { ApiConfig, ApiNotes, Problem } from "./shared.js";
 import { WORKSHOP_TOOL_NAMES } from "./tool-names.js";
-import { formatMib } from "./upload-ceiling.js";
 
 /**
  * `mthds_list_files`: the organization's files, as `GET /v1/files` lists them.
@@ -637,7 +636,7 @@ function provenanceOf(file: OrgFile): string {
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kib = (bytes / 1024).toFixed(1);
-  return Number(kib) < 1024 ? `${kib} KiB` : formatMib(bytes);
+  return Number(kib) < 1024 ? `${kib} KiB` : `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
 /**

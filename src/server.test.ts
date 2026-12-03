@@ -44,7 +44,9 @@ describe("the workshop's emitted contract", () => {
    * Everything a coding-agent host is shown, pinned byte for byte. The
    * plugin's skills call these tools by name and read these schemas, so a diff
    * to this file is a contract change, never a formality. Update it with
-   * `npx vitest run -u` only for a change you meant.
+   * `npx vitest run src/server.test.ts -u` only for a change you meant. The file
+   * goes before `-u`, which would otherwise take it as its own value and run the
+   * whole suite.
    */
   it("emits the pinned initialize result and tools/list", async () => {
     await expect(await emittedContract(createLocalServer(), pkg.version)).toMatchFileSnapshot(

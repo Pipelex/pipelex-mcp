@@ -11,11 +11,18 @@ import type {
 import { z } from "zod";
 
 import { runErrorSchema } from "./run-failure.js";
-import { failedArmSummary, readFailedRun, runErrorOfFailedArm, runStatusSchema } from "./run.js";
+import {
+  failedArmSummary,
+  readFailedRun,
+  runErrorOfFailedArm,
+  runStatusSchema,
+  unreadOutputLine,
+} from "./run.js";
 import type { FailedRunState } from "./run.js";
 import {
   INLINE_IMAGES_BUDGET,
   INLINE_IMAGE_MIME_TYPES,
+  LINKED_RESULT_BOUNDS,
   MAX_IMAGE_CANDIDATE_ENTRIES,
   MAX_INLINE_IMAGES,
   MAX_INLINE_IMAGE_BYTES,
@@ -24,6 +31,7 @@ import {
   buildArtifactFetchConfig,
   createPipelexApiClient,
   faultsProblem,
+  followResultLinks,
   formatBytes,
   imageCandidatesOf,
   problemLine,
@@ -38,6 +46,7 @@ import type {
   ApiConfig,
   ApiNotes,
   ContentImage,
+  ResultLinksClient,
   ImageCandidate,
   InlineImageMimeType,
 } from "./shared.js";
@@ -252,7 +261,7 @@ export const SHOW_IMAGES_RESULT_ARTIFACTS: readonly RunResultArtifact[] = ["main
  * function: it is the same seam shape `ArtifactClient` uses, and
  * `PipelexApiClient` satisfies it structurally.
  */
-export interface ImagesClient {
+export interface ImagesClient extends ResultLinksClient {
   getRunResult(runId: string, options?: GetRunResultOptions): Promise<RunResultState>;
   /** Read once after a failed results arm, for when the run ended and its problem (`readFailedRun`). */
   getRunStatus(runId: string, options?: { signal?: AbortSignal }): Promise<RunRead>;
@@ -334,9 +343,21 @@ export async function showMthdsRunImages(
     state = await client.getRunResult(input.run_id, {
       artifacts: SHOW_IMAGES_RESULT_ARTIFACTS,
       loadStoredTexts: false,
+      followArtifactLinks: false,
     });
   } catch (err) {
     return errorResult(problemOf(err), context.apiNotes);
+  }
+  // The walk needs the output's references, so an output handed back by
+  // reference is read for them, within a bound, and none of it is answered.
+  try {
+    state = await followResultLinks(client, state, SHOW_IMAGES_RESULT_ARTIFACTS, {
+      ...LINKED_RESULT_BOUNDS,
+      allowHttp: allowsPlainHttp(context),
+    });
+  } catch (err) {
+    const failed = errorResult(problemOf(err), context.apiNotes);
+    return { ...failed, summary: `${unreadOutputLine(input.run_id)}\n\n${failed.summary}` };
   }
 
   switch (state.state) {

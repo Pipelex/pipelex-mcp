@@ -101,13 +101,13 @@ grep -rn "interface .*Client" src/ --include="*.ts" | grep -v test
 grep -rn "PipelexApiClient" src/ --include="*.ts" | grep -v test
 ```
 
-They live in `src/capabilities/` — the catalog client, the shared method-fetch client, and the validation, inputs, prepare, attachment-upload and run clients, plus the `SizeGuardedPipelexApiClient` subclass in `upload-ceiling.ts` that overrides the `upload` wire call. For each seam whose methods appear in a breaking bullet:
+They live in `src/capabilities/` — the catalog client, the shared method-fetch client, and the validation, inputs, prepare, attachment-upload and run clients. For each seam whose methods appear in a breaking bullet:
 
 1. Read the local interface's declared signature.
 2. Read the new SDK's actual signature (`node_modules/@pipelex/sdk/dist/**/*.d.ts` after Step 5, or, before it, the source a version released from `pipelex-sdk` was built from: `git -C ../pipelex-sdk show "v${TARGET}:js/src/<file>"`).
 3. Update the local interface to match, then follow the call site through — a return-shape change usually means the projection function downstream needs reworking too, not just the type. A method that now returns a page object rather than an array is the canonical example: the interface, the call site, *and* the projection all move.
 
-`SizeGuardedPipelexApiClient` deserves its own look on any SDK bump: it overrides `upload` specifically because that is the one seam both upload paths funnel through. If the SDK reorganises where the wire call happens, that override can go silently dead — it would still compile.
+The results reads deserve their own look on any SDK bump: `run.ts`, `images.ts`, `artifacts.ts` and `shared.ts`'s `withStoredTextConcepts` turn off what `getRunResult` fetches by default (`loadStoredTexts`, `followArtifactLinks`). A new default that fetches more would still compile.
 
 ### 4b — The test fakes
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiResponseError, ApiUnreachableError } from "@pipelex/sdk";
-import type { ModelCheckCategory, ModelReferenceVerdict } from "@pipelex/sdk";
+import type { ModelReferenceVerdict } from "@pipelex/sdk";
 import { MODEL_CATEGORIES } from "mthds/protocol";
 import type { ModelCategory, ModelDeck } from "mthds/protocol";
 
@@ -13,6 +13,7 @@ import {
   readMthdsModels,
 } from "./models.js";
 import type {
+  CheckCategory,
   ModelDeckListing,
   ModelReferenceCheck,
   ModelsClient,
@@ -28,7 +29,8 @@ import { DEFAULT_API_URL } from "./shared.js";
  * category, and the category-keyed `aliases` and `waterfalls` extensions. The
  * dev deck has no waterfall, so this one adds one to exercise that kind, and no
  * judgment preset, since the kit deck ships the judgment alias alone, so this
- * one adds one to list the protocol's fifth category in full.
+ * one adds one to list that category in full. Its audio names are this file's
+ * own, since that deck predates the two audio categories.
  */
 const DECK = {
   models: [
@@ -41,6 +43,8 @@ const DECK = {
     { name: "gen-image-fast", type: "img_gen" },
     { name: "standard", type: "search" },
     { name: "judgment-strict", type: "judgment" },
+    { name: "transcribe-meeting", type: "transcription" },
+    { name: "speech-narration", type: "speech_gen" },
   ],
   aliases: {
     llm: {
@@ -52,6 +56,8 @@ const DECK = {
     extract: { "default-premium": "azure-document-intelligence" },
     search: { "default-search": "linkup-standard" },
     judgment: { "default-judgment": "jev-1.13.0" },
+    transcription: { "default-transcription": "some-transcriber" },
+    speech_gen: { "default-speech": "some-voice-model" },
   },
   waterfalls: {
     llm: { "robust-llm": ["claude-4.6-sonnet", "gpt-5.6-sol"] },
@@ -59,6 +65,8 @@ const DECK = {
     extract: {},
     search: {},
     judgment: {},
+    transcription: {},
+    speech_gen: {},
   },
 };
 
@@ -72,7 +80,7 @@ function verdict(fields: Record<string, unknown>): ModelReferenceVerdict {
 
 interface Recorded {
   listings: Array<ModelCategory | undefined>;
-  checks: Array<{ reference: string; category: ModelCheckCategory | undefined }>;
+  checks: Array<{ reference: string; category: CheckCategory | undefined }>;
   context: ModelsContext;
 }
 
@@ -172,7 +180,7 @@ describe("the categories", () => {
 
   it("names every category and its pipe type in the category's description", () => {
     expect(mthdsModelsInputSchema.category.description).toBe(
-      "Only this category: llm for a PipeLLM, extract for a PipeExtract, img_gen for a PipeImgGen, search for a PipeSearch, judgment for a PipeJudge, or, when checking a reference, doc_gen for a PipeDocGen, which the deck does not list. Omit it for every category; a check then covers doc_gen as well.",
+      "Only this category: llm for a PipeLLM, extract for a PipeExtract, img_gen for a PipeImgGen, search for a PipeSearch, judgment for a PipeJudge, transcription for a PipeTranscribe, speech_gen for a PipeSpeechGen, or, when checking a reference, doc_gen for a PipeDocGen, which the deck does not list. Omit it for every category; a check then covers doc_gen as well.",
     );
   });
 });
@@ -191,6 +199,8 @@ describe("listing the deck", () => {
       "img_gen",
       "search",
       "judgment",
+      "transcription",
+      "speech_gen",
     ]);
     expect(structured.deck[0]).toEqual({
       category: "llm",
@@ -221,6 +231,35 @@ describe("listing the deck", () => {
     expect(recorded.listings).toEqual(["llm"]);
     expect(structured.category).toBe("llm");
     expect(structured.deck.map((each) => each.category)).toEqual(["llm"]);
+  });
+
+  it.each([
+    {
+      category: "transcription",
+      preset: "$transcribe-meeting",
+      alias: { reference: "@default-transcription", target: "some-transcriber" },
+      pipeType: "PipeTranscribe",
+    },
+    {
+      category: "speech_gen",
+      preset: "$speech-narration",
+      alias: { reference: "@default-speech", target: "some-voice-model" },
+      pipeType: "PipeSpeechGen",
+    },
+  ] as const)("lists $category alone", async ({ category, preset, alias, pipeType }) => {
+    const { structured, result, recorded } = await listing({ category });
+
+    expect(recorded.listings).toEqual([category]);
+    expect(structured.category).toBe(category);
+    expect(structured.deck).toEqual([
+      {
+        category,
+        presets: [preset],
+        aliases: [alias],
+        waterfalls: [],
+      },
+    ]);
+    expect(result.summary).toContain(`## ${category} (${pipeType})`);
   });
 
   it("answers an empty category rather than leaving it out", async () => {
@@ -286,10 +325,12 @@ describe("listing the deck", () => {
       "img_gen",
       "search",
       "judgment",
+      "transcription",
+      "speech_gen",
       "tts",
       "music",
     ]);
-    expect(structured.deck[5]).toEqual({
+    expect(structured.deck[7]).toEqual({
       category: "tts",
       presets: ["$voice-clear"],
       aliases: [{ reference: "@default-voice", target: "some-voice" }],
@@ -645,6 +686,26 @@ describe("checking a reference", () => {
     expect(structured.category).toBe("doc_gen");
     expect(mthdsModelsOutputSchema.safeParse(structured).success).toBe(true);
     expect(result.summary).toContain("It resolves in llm (PipeLLM), not in doc_gen (PipeDocGen)");
+  });
+
+  it.each([
+    ["transcription", "PipeTranscribe"],
+    ["speech_gen", "PipeSpeechGen"],
+  ] as const)("checks a reference in %s", async (category, pipeType) => {
+    const { structured, result, recorded } = await check(
+      { reference: "@default-audio", category },
+      verdict({
+        reference: "@default-audio",
+        category,
+        kind: "alias",
+        name: "default-audio",
+        matches: [{ category, resolves_to: "some-model", target: "some-model" }],
+      }),
+    );
+
+    expect(recorded.checks).toEqual([{ reference: "@default-audio", category }]);
+    expect(structured.category).toBe(category);
+    expect(result.summary).toContain(`- ${category} (${pipeType}) → \`some-model\``);
   });
 
   it("keeps only the fields the contract declares", async () => {
