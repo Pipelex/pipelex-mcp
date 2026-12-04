@@ -200,10 +200,7 @@ describe("the files list and a test upload on the wire", () => {
     );
   });
 
-  // Skipped until the audio release train pins the `@pipelex/sdk` that uploads
-  // the value at an `audio` position and sends an M4A as `audio/mp4`: no
-  // published SDK does either. Unskip it with that bump.
-  it.skip("uploads an M4A given as an audio input, through a grant", async () => {
+  it("uploads an M4A given as an audio input, through a grant", async () => {
     const uri = "pipelex-storage://org/assets/interview.m4a";
     const sent = stubDeployment({
       "/v1/pipe-io": {

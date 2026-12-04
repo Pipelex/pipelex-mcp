@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiResponseError, ApiUnreachableError } from "@pipelex/sdk";
-import type { ModelReferenceVerdict } from "@pipelex/sdk";
+import type { ModelCheckCategory, ModelReferenceVerdict } from "@pipelex/sdk";
 import { MODEL_CATEGORIES } from "mthds/protocol";
 import type { ModelCategory, ModelDeck } from "mthds/protocol";
 
@@ -13,7 +13,6 @@ import {
   readMthdsModels,
 } from "./models.js";
 import type {
-  CheckCategory,
   ModelDeckListing,
   ModelReferenceCheck,
   ModelsClient,
@@ -80,7 +79,7 @@ function verdict(fields: Record<string, unknown>): ModelReferenceVerdict {
 
 interface Recorded {
   listings: Array<ModelCategory | undefined>;
-  checks: Array<{ reference: string; category: CheckCategory | undefined }>;
+  checks: Array<{ reference: string; category: ModelCheckCategory | undefined }>;
   context: ModelsContext;
 }
 

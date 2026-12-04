@@ -63,23 +63,13 @@ export const PIPE_TYPE_OF: Record<ModelCategory, string> = {
 };
 
 /**
- * The categories the runner's check covers: the SDK's `ModelCheckCategory`,
- * joined with the protocol's. The published SDK's type does not name
- * `transcription` and `speech_gen` yet, though its `checkModelReference` sends
- * whatever category it is given. The SDK release at the audio train adds both:
- * delete this alias then, and use `ModelCheckCategory` in its place.
- */
-export type CheckCategory = ModelCheckCategory | ModelCategory;
-
-/**
  * The same table over the categories the runner's check covers, which are the
  * protocol's plus `doc_gen`, the family of `PipeDocGen`: the protocol defines no
  * category for it, so the listing leaves it out, but a method names a `doc_gen`
  * model like any other and a check without a category answers in it. Total over
- * {@link CheckCategory}, so the build fails when the protocol or the SDK gains
- * one.
+ * the SDK's `ModelCheckCategory`, so the build fails when the SDK gains one.
  */
-const CHECK_PIPE_TYPE_OF: Record<CheckCategory, string> = {
+const CHECK_PIPE_TYPE_OF: Record<ModelCheckCategory, string> = {
   ...PIPE_TYPE_OF,
   doc_gen: "PipeDocGen",
 };
@@ -87,11 +77,14 @@ const CHECK_PIPE_TYPE_OF: Record<CheckCategory, string> = {
 /**
  * The categories a check takes, in the order it covers them: the protocol's,
  * then `doc_gen`. They are the keys of {@link CHECK_PIPE_TYPE_OF}, in its
- * insertion order, so the record's totality over
- * {@link CheckCategory} is what holds this list to it, both ways; the cast only
- * restores the non-empty tuple `z.enum` takes.
+ * insertion order, so the record's totality over the SDK's
+ * `ModelCheckCategory` is what holds this list to it, both ways; the cast
+ * only restores the non-empty tuple `z.enum` takes.
  */
-const CHECK_CATEGORIES = Object.keys(CHECK_PIPE_TYPE_OF) as [CheckCategory, ...CheckCategory[]];
+const CHECK_CATEGORIES = Object.keys(CHECK_PIPE_TYPE_OF) as [
+  ModelCheckCategory,
+  ...ModelCheckCategory[],
+];
 
 /**
  * A category as a deck or a verdict names it: one of the protocol's, or one
@@ -186,7 +179,7 @@ export const mthdsModelsOutputSchema = z.object({
 });
 
 export interface MthdsModelsInput {
-  category?: CheckCategory;
+  category?: ModelCheckCategory;
   reference?: string;
 }
 
@@ -231,7 +224,7 @@ export interface ModelDeckListing {
 
 export interface ModelReferenceCheck {
   status: "ok";
-  category?: CheckCategory;
+  category?: ModelCheckCategory;
   /** The reference as checked: the caller's, trimmed by the runner. */
   reference: string;
   kind: ReferenceKind;
@@ -263,7 +256,10 @@ export interface ModelsResult {
 /** The narrow SDK seam the tests supply. */
 export interface ModelsClient {
   models(category?: ModelCategory): Promise<ModelDeck>;
-  checkModelReference(reference: string, category?: CheckCategory): Promise<ModelReferenceVerdict>;
+  checkModelReference(
+    reference: string,
+    category?: ModelCheckCategory,
+  ): Promise<ModelReferenceVerdict>;
 }
 
 export interface ModelsContext extends ApiConfig {
@@ -354,7 +350,7 @@ async function listDeck(
 
 async function checkReference(
   reference: string,
-  category: CheckCategory | undefined,
+  category: ModelCheckCategory | undefined,
   context: ModelsContext,
 ): Promise<ModelsResult> {
   let wire: unknown;
@@ -550,7 +546,10 @@ type WireVerdict = z.infer<typeof wireVerdictSchema>;
  * resolution this tool does not know reads as `not_found`, and so drops the
  * matches, which a `not_found` never carries.
  */
-function checkOf(verdict: WireVerdict, category: CheckCategory | undefined): ModelReferenceCheck {
+function checkOf(
+  verdict: WireVerdict,
+  category: ModelCheckCategory | undefined,
+): ModelReferenceCheck {
   const resolved = verdict.resolution === "resolved";
   return {
     status: "ok",
@@ -571,7 +570,7 @@ function checkOf(verdict: WireVerdict, category: CheckCategory | undefined): Mod
 /** The pipe type that names a category, for the categories this tool knows. */
 function pipeTypeOf(category: string): string | undefined {
   return Object.hasOwn(CHECK_PIPE_TYPE_OF, category)
-    ? CHECK_PIPE_TYPE_OF[category as CheckCategory]
+    ? CHECK_PIPE_TYPE_OF[category as ModelCheckCategory]
     : undefined;
 }
 
