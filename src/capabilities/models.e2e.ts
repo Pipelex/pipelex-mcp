@@ -25,13 +25,19 @@ const context: ModelsContext = liveApiConfig();
 /**
  * The categories the hosted runner may still refuse as a filter, because it
  * implements a protocol older than the one that defined them: a runner before
- * protocol 0.7.0 answers `?type=judgment` with a 422. The leg accepts that
+ * protocol 0.7.0 answers `?type=judgment` with a 422, and one before 2.1.0
+ * answers `?type=transcription` and `?type=speech_gen` so. The leg accepts that
  * refusal, held to its classification, rather than skipping: the hosted
  * `/v1/version` does not yet report the runner's protocol, so nothing live can
  * say which answer to expect. Empty this set once the hosted runner serves the
- * category (L-261003-584d78), so the leg holds `judgment` to the deck again.
+ * categories (L-261003-584d78 for `judgment`), so the leg holds them to the deck
+ * again.
  */
-const NEWER_THAN_THE_HOSTED_RUNNER: ReadonlySet<string> = new Set(["judgment"]);
+const NEWER_THAN_THE_HOSTED_RUNNER: ReadonlySet<string> = new Set([
+  "judgment",
+  "transcription",
+  "speech_gen",
+]);
 
 async function liveListing(category?: ModelDeckListing["category"]): Promise<ModelDeckListing> {
   const result = await readMthdsModels(category === undefined ? {} : { category }, context);

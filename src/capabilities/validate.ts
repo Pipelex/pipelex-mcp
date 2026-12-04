@@ -765,6 +765,8 @@ const IMAGE_WALK: Record<FieldKind, "yield" | "fields" | "item" | "none" | "opaq
   // "none" and not "opaque": a document is a node the walk fully understood and
   // that holds no picture, which is a complete answer.
   document: "none",
+  // A recording holds no picture, and is as fully understood as a document.
+  audio: "none",
   image: "yield",
   object: "fields",
   list: "item",

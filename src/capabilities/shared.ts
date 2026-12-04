@@ -12,13 +12,15 @@ import {
   reportedProblem,
 } from "@pipelex/sdk";
 import type {
+  FetchArtifactOptions,
+  FollowArtifactLinksOptions,
   GetRunResultOptions,
   MethodTreeSource,
-  PipelexApiClientOptions,
   Problem,
   ProblemItem,
   RunResultArtifact,
   RunResultState,
+  RunResults,
 } from "@pipelex/sdk";
 import {
   compareUtf8,
@@ -1698,16 +1700,11 @@ export interface ApiContextPatch {
  * or any other `…ApiClient` — anywhere else, and `pipelex/no-raw-fetch` refuses
  * a bare `fetch` outside the files that fetch third-party links.
  *
- * `clientClass` lets a capability pick a subclass (`SizeGuardedPipelexApiClient`)
- * without constructing it itself. The client is built per tool call, which is
- * what makes the lazy `appInfo` possible: by then the workshop has completed its
- * handshake.
+ * The client is built per tool call, which is what makes the lazy `appInfo`
+ * possible: by then the workshop has completed its handshake.
  */
-export function createPipelexApiClient<T extends PipelexApiClient = PipelexApiClient>(
-  config: ApiConfig,
-  clientClass?: new (options: PipelexApiClientOptions) => T,
-): T {
-  const options: PipelexApiClientOptions = {
+export function createPipelexApiClient(config: ApiConfig): PipelexApiClient {
+  return new PipelexApiClient({
     baseUrl: config.baseUrl,
     // The config's key is the whole decision. Handed none, the SDK falls back
     // to the process's own `PIPELEX_API_KEY`, so a call the workshop resolved as
@@ -1715,10 +1712,7 @@ export function createPipelexApiClient<T extends PipelexApiClient = PipelexApiCl
     // string is the SDK's "no key", which sends no `Authorization` header.
     apiKey: config.apiKey ?? "",
     appInfo: config.appInfo?.() ?? BARE_APP_INFO,
-  };
-  const Client =
-    clientClass ?? (PipelexApiClient as unknown as new (options: PipelexApiClientOptions) => T);
-  return new Client(options);
+  });
 }
 
 interface ApiEnv {
@@ -1972,12 +1966,13 @@ export function isExecutionLocusRefusal(err: unknown): boolean {
 
 /**
  * The explicit override of the plain-http rule, read by every capability that
- * fetches a stored artifact — `mthds_download_artifacts` and
+ * fetches from storage — `mthds_run_results`, `mthds_download_artifacts` and
  * `mthds_show_images`. Unset, a plain `http:` link is accepted
  * exactly when `PIPELEX_BASE_URL` is itself `http:` (the local compose stack,
  * whose object store mints plain-http links); `true` / `1` accepts one from any
  * deployment, `false` / `0` refuses one from every deployment. Any other value
- * refuses, so a typo fails closed.
+ * refuses, so a typo fails closed. Whatever it says, the SDK accepts a plain
+ * `http:` link on the origin of `PIPELEX_BASE_URL` itself.
  */
 export const ALLOW_HTTP_ENV = "PIPELEX_MCP_ARTIFACTS_ALLOW_HTTP";
 
@@ -2008,7 +2003,8 @@ export function buildArtifactFetchConfig(env: ArtifactFetchEnv = process.env): A
 }
 
 /**
- * Whether a plain `http:` download link is fetched: the explicit override when
+ * Whether a plain `http:` download link off the base URL's own origin is
+ * fetched (the SDK always accepts one on it): the explicit override when
  * one is set, otherwise exactly when the configured API is itself plain http —
  * the local compose stack, whose object store mints plain-http presigned links.
  * A deployment reached over https gets https links, so a plain-http one there
@@ -2030,16 +2026,24 @@ export function allowsPlainHttp(context: ArtifactFetchConfig): boolean {
  * the fetch boundary's codes (`ArtifactFetchError`'s problem), with the
  * item's detail as its `message`. The codes are the SDK's closed vocabulary,
  * relayed from the bulk resolve route without validation, so a detail that is
- * no string is left out rather than failing the result.
+ * no string is left out rather than failing the result. The `requirement` a
+ * refusal's `params` names rides along, since it is what tells a self-hosted
+ * runner's scope refusal of the reference from any other `auth.forbidden`.
  */
-export function fetchItemProblem(error: { code: string; detail: string }, uri: string): Problem {
+export function fetchItemProblem(
+  error: { code: string; detail: string; params?: Record<string, unknown> | null },
+  uri: string,
+): Problem {
   const detail: unknown = error.detail;
   const code: unknown = error.code;
+  const requirement = error.params?.["requirement"];
   const problem = callerView(
     new ArtifactFetchError(
       typeof detail === "string" ? detail : "",
       uri,
       typeof code === "string" ? code : "unknown",
+      undefined,
+      { requirement: typeof requirement === "string" ? requirement : undefined },
     ).problem,
   );
   return typeof detail === "string" && detail.trim() !== "" && detail !== problem.detail
@@ -2202,6 +2206,109 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
+// ── the artifacts of a result handed back by reference ───────────────
+
+/**
+ * The bounds under which a tool whose answer travels to a host reads a result
+ * artifact the platform handed back by reference (`RunResults.artifact_links`),
+ * which it does only when the results answer would not fit in one response.
+ * `maxBytes` holds each artifact. `timeoutMs` holds one call's reads together,
+ * since they follow one another and a host with a shorter deadline would lose
+ * the whole call: each read gets what is left of it, so an optional one
+ * degrades rather than outlasting the host.
+ * The SDK's own bound is 1 GiB and `getRunResult` takes no other, so each read
+ * asks for the links untouched and follows the ones it needs through
+ * {@link followResultLinks}. Saving a run to disk is the one use that needs a
+ * larger output and more time, and `mthds_download_artifacts` states its own
+ * bounds for it; the concept facts it reads beside the output stay within these.
+ * `maxBytes` is part of what those were measured with (`DOWNLOAD_MAX_LINKED_BYTES`).
+ */
+export const LINKED_RESULT_BOUNDS = {
+  maxBytes: 32 * 1024 * 1024,
+  timeoutMs: 60_000,
+} as const;
+
+/** The client half that reads a run's results and the artifacts they hand back by reference. */
+export interface ResultLinksClient {
+  /** Called only for a result holding a link, which is why a test seam may leave it out. */
+  followArtifactLinks?(
+    results: RunResults,
+    options?: FollowArtifactLinksOptions,
+  ): Promise<RunResults>;
+}
+
+/** The problem of a read that {@link LINKED_RESULT_BOUNDS}'s `timeoutMs` left no time for, or cut short. */
+function linkedReadTimeout(): Problem {
+  return buildProblem("client.timeout", { seconds: LINKED_RESULT_BOUNDS.timeoutMs / 1000 });
+}
+
+/** Whether a completed read handed `artifact` back by reference, its field `null`. */
+export function isLinkedArtifact(state: RunResultState, artifact: RunResultArtifact): boolean {
+  return state.state === "completed" && state.result.artifact_links?.[artifact] != null;
+}
+
+/**
+ * A completed read with the named artifacts it handed back by reference fetched
+ * into their fields, within `bounds`. Any other read is returned as it is, with
+ * no request. A link that cannot be followed throws the SDK's
+ * `ArtifactFetchError`, which names the link by its artifact and never by its
+ * signed URL; so does a link there is no time left for, a `timeoutMs` at zero,
+ * which is never requested.
+ */
+export async function followResultLinks(
+  client: ResultLinksClient,
+  state: RunResultState,
+  artifacts: readonly RunResultArtifact[],
+  bounds: FetchArtifactOptions,
+): Promise<RunResultState> {
+  if (
+    state.state !== "completed" ||
+    !artifacts.some((artifact) => isLinkedArtifact(state, artifact))
+  ) {
+    return state;
+  }
+  if (client.followArtifactLinks === undefined) {
+    throw new Error("This client cannot read a result artifact handed back by reference.");
+  }
+  if (bounds.timeoutMs !== undefined && bounds.timeoutMs <= 0) {
+    throw new ArtifactFetchError(
+      "The call's time budget was spent before this artifact was read.",
+      `artifact_links.${artifacts.join(",")}`,
+      "timeout",
+      undefined,
+      { problem: linkedReadTimeout() },
+    );
+  }
+  return {
+    ...state,
+    result: await client.followArtifactLinks(state.result, { ...bounds, artifacts }),
+  };
+}
+
+/**
+ * A value of a run's results with each `bigint` in it as its decimal digits, in
+ * a string. The SDK reads an integer past `Number.MAX_SAFE_INTEGER` as a
+ * `bigint`, which `JSON.stringify` refuses and the MCP transport therefore
+ * cannot send: a tool result holding one is never answered at all. A string
+ * keeps every digit, where a number would be rounded. A value holding none is
+ * returned as it is, not copied.
+ */
+export function withBigIntsAsText(value: unknown): unknown {
+  if (typeof value === "bigint") return value.toString();
+  if (Array.isArray(value)) {
+    const items: unknown[] = value.map(withBigIntsAsText);
+    return items.some((item, index) => item !== value[index]) ? items : value;
+  }
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value);
+    const next = entries.map(([key, each]): [string, unknown] => [key, withBigIntsAsText(each)]);
+    return next.some(([, each], index) => each !== entries[index]?.[1])
+      ? Object.fromEntries(next)
+      : value;
+  }
+  return value;
+}
+
 // ── the concept facts of a stored text ───────────────────────────────
 
 /**
@@ -2305,7 +2412,10 @@ export interface StoredTextConceptsRead {
  * working memory holds every intermediate result of the run, so a read that
  * always carried it would pay for all of them on every call, for the one
  * concept it names. Any other state, an output that cannot hold a stored text,
- * and a second read that finds no completed run are returned as they are.
+ * and a second read that finds no completed run are returned as they are. A
+ * concept artifact handed back by reference is read up to `bounds.maxBytes`; a
+ * larger one fails the second read. `bounds.timeoutMs` holds the second read
+ * and its links together.
  *
  * The second read never takes the first one down: the output is already in
  * hand, so a second read that throws (a timeout, a `422`, the network) returns
@@ -2314,20 +2424,36 @@ export interface StoredTextConceptsRead {
  * and says so (`conceptsUnreadNote`).
  */
 export async function withStoredTextConcepts(
-  client: { getRunResult(runId: string, options?: GetRunResultOptions): Promise<RunResultState> },
+  client: ResultLinksClient & {
+    getRunResult(runId: string, options?: GetRunResultOptions): Promise<RunResultState>;
+  },
   state: RunResultState,
+  allowHttp: boolean,
+  bounds: { maxBytes: number; timeoutMs: number } = LINKED_RESULT_BOUNDS,
 ): Promise<StoredTextConceptsRead> {
   if (state.state !== "completed" || !mayHoldStoredTexts(state.result.main_stuff)) {
     return { state };
   }
+  if (bounds.timeoutMs <= 0) return { state, conceptsProblem: linkedReadTimeout() };
+  const startedAt = Date.now();
+  const deadline = AbortSignal.timeout(bounds.timeoutMs);
   let concepts: RunResultState;
   try {
-    concepts = await client.getRunResult(state.pipeline_run_id, {
+    const read = await client.getRunResult(state.pipeline_run_id, {
       artifacts: STORED_TEXT_CONCEPT_ARTIFACTS,
       loadStoredTexts: false,
+      followArtifactLinks: false,
+      signal: deadline,
+    });
+    concepts = await followResultLinks(client, read, STORED_TEXT_CONCEPT_ARTIFACTS, {
+      maxBytes: bounds.maxBytes,
+      timeoutMs: bounds.timeoutMs - (Date.now() - startedAt),
+      allowHttp,
     });
   } catch (err) {
-    return { state, conceptsProblem: problemOf(err) };
+    // The SDK throws a caller's abort as it is, a raw DOMException with no problem.
+    const problem = deadline.aborted && !isProblemError(err) ? linkedReadTimeout() : problemOf(err);
+    return { state, conceptsProblem: problem };
   }
   if (concepts.state !== "completed") return { state };
   return {
@@ -2365,5 +2491,5 @@ export function conceptsUnreadNote(problem: Problem | undefined): string {
     problem === undefined
       ? "its results name no concept for the output"
       : `the read failed: ${problemLine(problem)}`;
-  return `The concept facts that tell a stored text from a stored file could not be read (${why}), so each reference shaped like a stored text's — a \`url\` with a \`size\` or a \`preview\` and no value — is taken for a stored text, and every other reference for a file.${problem === undefined ? "" : " Calling again may read them."}`;
+  return `The concept facts that tell a stored text from a stored file could not be read (${why}), so each reference shaped like a stored text's — a \`url\` with a \`size\` or a \`preview\` and no value — is taken for a stored text, and every other reference for a file.${problem?.retry === "yes" ? " Calling again may read them." : ""}`;
 }

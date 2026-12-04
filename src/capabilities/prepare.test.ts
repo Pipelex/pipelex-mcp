@@ -34,9 +34,8 @@ import {
   linkFileOf,
 } from "./catalog-link.js";
 import { listMthdsFiles } from "./org-files.js";
-import { MAX_UPLOAD_BYTES, SizeGuardedPipelexApiClient, formatMib } from "./upload-ceiling.js";
 import { comparableRequest, fakeMethodResolver } from "./method-tree-fixtures.js";
-import { DEFAULT_API_URL, createPipelexApiClient, problemOf, SECRET_REASON } from "./shared.js";
+import { DEFAULT_API_URL, problemOf, SECRET_REASON } from "./shared.js";
 import type { MethodTreeToSend } from "./shared.js";
 
 /** A tree in hand, for the request checks, which only ask whether one is there. */
@@ -363,38 +362,6 @@ describe("prepareMthdsInputs — the SDK upload walk", () => {
     expect(latest.structuredContent.method_version).toBe("latest");
     expect(drafted.structuredContent.method_version).toBe("draft");
     expect(drafted.summary).toContain("the draft of `mt_123`");
-  });
-
-  it("relays the upload ceiling's refusal at inputs, naming the real ceiling", async () => {
-    // The size-guarded client refuses an oversize file before the wire, as
-    // the SDK's walk meets it through `uploadFile`.
-    const guarded = createPipelexApiClient(
-      { baseUrl: DEFAULT_API_URL },
-      SizeGuardedPipelexApiClient,
-    );
-    const result = await prepareMthdsInputs(
-      { files, inputs: { photo: "/tmp/big.png" } },
-      {
-        baseUrl: DEFAULT_API_URL,
-        client: uploadWith(async () => {
-          await guarded.uploadFile(new Uint8Array(9 * 1024 * 1024), { filename: "big.png" });
-          throw new Error("the guard must refuse the file");
-        }),
-      },
-    );
-
-    expect(result.structuredContent.status).toBe("error");
-    expect(result.structuredContent.problem).toMatchObject({
-      code: "client.argument_invalid",
-      domain: "input",
-      retry: "no",
-      params: { argument: "inputs", reason: "upload_too_large" },
-      location: { field: "inputs" },
-    });
-    expect(result.structuredContent.problem?.message).toContain(
-      `over the ${formatMib(MAX_UPLOAD_BYTES)} Pipelex upload limit`,
-    );
-    expect(result.summary).toContain("Shrink the file");
   });
 
   it("relays a refused asset with no problem of its own as the SDK reads it, unchanged", async () => {

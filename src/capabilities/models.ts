@@ -58,6 +58,8 @@ export const PIPE_TYPE_OF: Record<ModelCategory, string> = {
   img_gen: "PipeImgGen",
   search: "PipeSearch",
   judgment: "PipeJudge",
+  transcription: "PipeTranscribe",
+  speech_gen: "PipeSpeechGen",
 };
 
 /**
