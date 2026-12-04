@@ -51,11 +51,6 @@ export default [
     files: ["src/capabilities/shared.ts"],
     rules: { "pipelex/sdk-client-factory": "off" },
   },
-  // The one sanctioned subclass, which the factory constructs.
-  {
-    files: ["src/capabilities/upload-ceiling.ts"],
-    rules: { "pipelex/sdk-client-factory": ["error", { allowExtends: true }] },
-  },
   // The graph page's live check fetches the public CDN files the page pins,
   // never the Pipelex API.
   {

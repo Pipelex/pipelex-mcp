@@ -1624,6 +1624,14 @@ describe("fetchItemProblem", () => {
     });
   });
 
+  it("reads a self-hosted runner's scope refusal by the requirement its params name", () => {
+    const refused = { code: "auth.forbidden", detail: "Outside the caller's scope." };
+    expect(
+      fetchItemProblem({ ...refused, params: { requirement: "read_scope_under_caller" } }, uri),
+    ).toMatchObject({ code: "input.reference_not_found", params: { input: uri } });
+    expect(fetchItemProblem(refused, uri).code).toBe("runtime.unexpected");
+  });
+
   it("keeps a valid problem whatever the wire relays", () => {
     for (const code of ["constructor", "toString", "", "brand_new_code"]) {
       const problem = fetchItemProblem({ code, detail: "x" }, uri);
@@ -1746,6 +1754,7 @@ describe("withStoredTextConcepts", () => {
           ),
       },
       first,
+      false,
     );
     expect(read.state).toBe(first);
     expect(read.conceptsProblem?.status).toBe(504);
@@ -1758,6 +1767,7 @@ describe("withStoredTextConcepts", () => {
     const read = await withStoredTextConcepts(
       { getRunResult: () => Promise.reject(new Error("never called")) },
       first,
+      false,
     );
     expect(read).toEqual({ state: first });
   });

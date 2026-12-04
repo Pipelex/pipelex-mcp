@@ -30,9 +30,8 @@ It is a thin front-end over the Pipelex API — it validates nothing itself — 
 
 Every target runs from the root.
 
-- `make agent-test` — **what an agent runs after touching code**: the hermetic suite, quiet unless it fails.
-- `make check` — the pre-flight gate before declaring work done: lint, format, the instruction and tool-text budgets, the build, typecheck.
-- `make test` / `make t` — the hermetic Vitest suite, verbose. `make all` — clean, check, test.
+- `make check` — **what an agent runs before every push**: lint, format, the instruction and tool-text budgets, the build, typecheck.
+- `make test` / `make t` — the hermetic Vitest suite, verbose; `make agent-test` is the same suite, quiet unless it fails. `make all` — clean, check, test: what CI runs on every pull request, drafts included.
 - `make format` — Prettier over everything `format:check` reads.
 - `make dev-local` / `make inspect-local` — the workshop over stdio from TypeScript, and MCP Inspector against it.
 - `make build-local` — the workshop's bin, `dist/main.js`.
@@ -42,14 +41,14 @@ Every target runs from the root.
 - `make publish` — a release-guarded escape hatch for a CI outage. `make check-publishable` — the publish guard `npm publish` runs.
 - `make use-local-sdk`, `make use-local-ui`, `make use-npm` — switch `@pipelex/sdk` or `@pipelex/mthds-ui` between the sibling checkout and npm.
 
-A single test: `npx vitest run <file>` or `npx vitest run -t "<name>"`; add `--config vitest.e2e.config.ts` for a live one.
+**In this public repository an agent never runs the whole suite locally**: it runs only the tests it is iterating on, pushes, opens the pull request as a draft, and the draft's green CI is the validation, for a release too (`docs/development.md` → Tests). A single test: `npx vitest run <file>` or `npx vitest run -t "<name>"`; add `--config vitest.e2e.config.ts` for a live one.
 
 ## Invariants
 
 - **The workshop owns its tool table**, `src/tools.ts`, built from the core's capabilities. A text the core writes takes its tool names from `capabilities/tool-names.ts`; workshop-only code may write `mthds_*` names literally.
 - **The contract is pinned byte for byte** in `workshop.contract.json`. A diff is a contract change: update the snapshot only for a change you meant, and say so in the changelog.
 - **Every model-facing text is budgeted.** `check:tool-texts` holds the server instructions and each tool description to 1,800 code points. Server instructions are the map, a tool description says when to call it, a field description carries parameter detail, and a result summary carries what matters after a call. Front-load each text.
-- **A produced verdict is `status: "ok"`, whatever it says; `status: "error"` carries one `problem`, the MTHDS problem document's caller view.** The workshop classifies nothing: an SDK error's problem is relayed unchanged through `problemOf`, never reworded or reclassified (the one exception: a save's create that may have reached the catalog is `client.outcome_unknown` until the SDK sends its idempotency key), and a refusal the workshop makes itself is built with `buildProblem` from a core registry code, its own sentence as `message` (`capabilities/shared.ts`).
+- **A produced verdict is `status: "ok"`, whatever it says; `status: "error"` carries one `problem`, the MTHDS problem document's caller view.** The workshop classifies nothing: an SDK error's problem is relayed unchanged through `problemOf`, never reworded or reclassified, though the workshop may add to its `message` what the caller needs, such as the file, its size and the limit (the one exception: a save's create that may have reached the catalog is `client.outcome_unknown` until the SDK sends its idempotency key), and a refusal the workshop makes itself is built with `buildProblem` from a core registry code, its own sentence as `message` (`capabilities/shared.ts`).
 - **Three output streams, three jobs**: `structuredContent` is the machine contract, `content` is the Markdown summary, and `_meta` is what the model never sees, such as a run's full output and usage records.
 - **The catalog projection invariant**: `mthds`, `python`, `input_data`, `pipe_output`, `org_id` and `created_by_user_id` never reach `structuredContent`, `content`, `_meta` or a log.
 - **Never log request `_meta`**: a host may put the user's location and stable identifiers on every call, as ChatGPT does.

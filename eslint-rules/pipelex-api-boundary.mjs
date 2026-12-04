@@ -9,9 +9,8 @@
  *
  * - `pipelex/sdk-client-factory`: an SDK client (`PipelexApiClient`,
  *   `MthdsApiClient`, however imported) or any class whose name ends in
- *   `ApiClient` (a local subclass such as `SizeGuardedPipelexApiClient`) is
- *   constructed only by the factory. Subclassing an SDK client is refused too,
- *   unless the file is configured with `{ allowExtends: true }`.
+ *   `ApiClient` (a local subclass) is constructed only by
+ *   the factory. Subclassing an SDK client is refused too.
  * - `pipelex/no-raw-fetch`: a bare `fetch(…)` (or `globalThis.fetch(…)`) is
  *   refused outside the files that fetch third-party links, because a raw
  *   request to the API would carry the runtime's default `User-Agent` and be
@@ -33,22 +32,15 @@ const sdkClientFactory = {
       description:
         "Construct a Pipelex API client only through createPipelexApiClient, which passes appInfo.",
     },
-    schema: [
-      {
-        type: "object",
-        properties: { allowExtends: { type: "boolean" } },
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
     messages: {
       construct:
-        "`{{name}}` is built only by `createPipelexApiClient` (`src/capabilities/shared.ts`), which passes the shell's `appInfo` so every request carries the pipelex-mcp User-Agent. Pass a subclass as its second argument. See docs/client-identification.md.",
+        "`{{name}}` is built only by `createPipelexApiClient` (`src/capabilities/shared.ts`), which passes the shell's `appInfo` so every request carries the pipelex-mcp User-Agent. See docs/client-identification.md.",
       extend:
-        "Subclassing `{{name}}` is allowed only where the lint config says so. Add the subclass there and construct it through `createPipelexApiClient`. See docs/client-identification.md.",
+        "Subclassing `{{name}}` is refused: every client is the one `createPipelexApiClient` builds. See docs/client-identification.md.",
     },
   },
   create(context) {
-    const allowExtends = context.options[0]?.allowExtends === true;
     // Local name -> imported client name, so an aliased import
     // (`import { PipelexApiClient as Api }`) is caught too. A namespace import
     // (`sdk.PipelexApiClient`) is caught by the member arm's name test.
@@ -70,7 +62,6 @@ const sdkClientFactory = {
       return undefined;
     };
     const checkExtends = (node) => {
-      if (allowExtends) return;
       const name = clientName(node.superClass);
       if (name !== undefined) context.report({ node, messageId: "extend", data: { name } });
     };

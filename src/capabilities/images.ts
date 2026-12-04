@@ -11,11 +11,18 @@ import type {
 import { z } from "zod";
 
 import { runErrorSchema } from "./run-failure.js";
-import { failedArmSummary, readFailedRun, runErrorOfFailedArm, runStatusSchema } from "./run.js";
+import {
+  failedArmSummary,
+  readFailedRun,
+  runErrorOfFailedArm,
+  runStatusSchema,
+  unreadOutputSummary,
+} from "./run.js";
 import type { FailedRunState } from "./run.js";
 import {
   INLINE_IMAGES_BUDGET,
   INLINE_IMAGE_MIME_TYPES,
+  LINKED_RESULT_BOUNDS,
   MAX_IMAGE_CANDIDATE_ENTRIES,
   MAX_INLINE_IMAGES,
   MAX_INLINE_IMAGE_BYTES,
@@ -24,8 +31,10 @@ import {
   buildArtifactFetchConfig,
   createPipelexApiClient,
   faultsProblem,
+  followResultLinks,
   formatBytes,
   imageCandidatesOf,
+  isLinkedArtifact,
   problemLine,
   problemOf,
   problemSchema,
@@ -38,6 +47,7 @@ import type {
   ApiConfig,
   ApiNotes,
   ContentImage,
+  ResultLinksClient,
   ImageCandidate,
   InlineImageMimeType,
 } from "./shared.js";
@@ -252,7 +262,7 @@ export const SHOW_IMAGES_RESULT_ARTIFACTS: readonly RunResultArtifact[] = ["main
  * function: it is the same seam shape `ArtifactClient` uses, and
  * `PipelexApiClient` satisfies it structurally.
  */
-export interface ImagesClient {
+export interface ImagesClient extends ResultLinksClient {
   getRunResult(runId: string, options?: GetRunResultOptions): Promise<RunResultState>;
   /** Read once after a failed results arm, for when the run ended and its problem (`readFailedRun`). */
   getRunStatus(runId: string, options?: { signal?: AbortSignal }): Promise<RunRead>;
@@ -334,10 +344,30 @@ export async function showMthdsRunImages(
     state = await client.getRunResult(input.run_id, {
       artifacts: SHOW_IMAGES_RESULT_ARTIFACTS,
       loadStoredTexts: false,
+      followArtifactLinks: false,
     });
   } catch (err) {
     return errorResult(problemOf(err), context.apiNotes);
   }
+  // The walk needs the output's references, so an output handed back by
+  // reference is read for them, within a bound, and none of it is answered.
+  // That read spends from the walk's own time budget, so the two together hold
+  // the call no longer than the walk alone would.
+  const budgetFrom = isLinkedArtifact(state, "main_stuff") ? Date.now() : undefined;
+  try {
+    state = await followResultLinks(client, state, SHOW_IMAGES_RESULT_ARTIFACTS, {
+      ...LINKED_RESULT_BOUNDS,
+      allowHttp: allowsPlainHttp(context),
+    });
+  } catch (err) {
+    const problem = problemOf(err);
+    return {
+      ...errorResult(problem, context.apiNotes),
+      summary: unreadOutputSummary(input.run_id, problem),
+    };
+  }
+  const outputTookTheTime =
+    budgetFrom !== undefined && Date.now() - budgetFrom > INLINE_IMAGES_DEADLINE_MS / 2;
 
   switch (state.state) {
     case "running":
@@ -379,7 +409,13 @@ export async function showMthdsRunImages(
     return emptyWalkResult(runId);
   }
 
-  const walk = await walkCandidates(client, context, selection.selected, candidates.length);
+  const walk = await walkCandidates(
+    client,
+    context,
+    selection.selected,
+    candidates.length,
+    budgetFrom,
+  );
 
   // A whole-request refusal — the resolve route rejecting the credential, a
   // plan limit, an unreachable host — is not about one picture, and when it
@@ -394,7 +430,7 @@ export async function showMthdsRunImages(
     return errorResult(walk.wholeRequestProblem, context.apiNotes);
   }
 
-  return completedResult(runId, walk);
+  return completedResult(runId, walk, outputTookTheTime);
 }
 
 // ── the selection ───────────────────────────────────────────────────
@@ -532,12 +568,12 @@ async function walkCandidates(
   context: ImagesContext,
   selected: ImageCandidate[],
   produced: number,
+  startedAt: number = Date.now(),
 ): Promise<Walk> {
   const entries: ShownImageEntry[] = [];
   const blocks: ContentImage[] = [];
   const allowHttp = allowsPlainHttp(context);
   const listed = selected.slice(0, MAX_IMAGE_CANDIDATE_ENTRIES);
-  const startedAt = Date.now();
   let attempts = 0;
   let spent = 0;
   let stopped = false;
@@ -668,7 +704,7 @@ async function walkCandidates(
     // block is PERMANENT: a block that can never render would sit in every
     // later prompt of the conversation. It is reachable rather than
     // theoretical, because nothing between an upload and a stored object
-    // enforces a minimum length: `/v1/upload` declares a maximum only, the
+    // enforces a minimum length: the upload grant declares a maximum only, the
     // SDK derives the content type from the filename, and the runtime's
     // storage interface takes the bytes as given. So it is withheld with a
     // reason, like every other picture that cannot be shown.
@@ -812,7 +848,7 @@ function emptyWalkResult(runId: string): ShowImagesResult {
   const parts = [
     "# No images",
     `Run \`${runId}\` completed, but its main output references no stored file whose key looks like an image, so there is nothing to show.`,
-    "Whatever files it did produce can be saved with `mthds_download_artifacts` using this run id.",
+    `Whatever files it did produce can be saved with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` using this run id.`,
   ];
   return {
     structuredContent: {
@@ -832,7 +868,7 @@ function emptyWalkResult(runId: string): ShowImagesResult {
  * the result is PRODUCED (`status: "ok"`, `state: "completed"`), discriminated
  * on `all_inlined`. Partial success is a produced verdict, not an error.
  */
-function completedResult(runId: string, walk: Walk): ShowImagesResult {
+function completedResult(runId: string, walk: Walk, outputTookTheTime: boolean): ShowImagesResult {
   return {
     structuredContent: {
       status: "ok",
@@ -850,7 +886,7 @@ function completedResult(runId: string, walk: Walk): ShowImagesResult {
       all_inlined:
         walk.omitted === 0 && walk.unselected === 0 && walk.entries.every((entry) => entry.inlined),
     },
-    summary: completedSummary(runId, walk),
+    summary: completedSummary(runId, walk, outputTookTheTime),
     imageBlocks: walk.blocks,
   };
 }
@@ -867,7 +903,7 @@ const WITHHELD_REASONS: Record<WithheldReason, string> = {
   deadline: `this call used up its ${Math.round(INLINE_IMAGES_DEADLINE_MS / 1000)}s total time budget before reaching it`,
 };
 
-function completedSummary(runId: string, walk: Walk): string {
+function completedSummary(runId: string, walk: Walk, outputTookTheTime: boolean): string {
   const inlined = walk.blocks.length;
   const withheld = walk.entries.filter((entry) => !entry.inlined);
 
@@ -909,8 +945,12 @@ function completedSummary(runId: string, walk: Walk): string {
     });
     parts.push("## Withheld");
     parts.push(lines.join("\n"));
+    // Another call reads an output handed back by reference again before any
+    // picture, so when that read took most of the time, it ends the same way.
     parts.push(
-      "Call this tool again naming a withheld reference in `images` to retry one on its own, or save the full file with `mthds_download_artifacts` and this run id.",
+      outputTookTheTime && inlined === 0 && withheld.some((entry) => entry.withheld === "deadline")
+        ? `Reading this run's output used most of this call's time, and calling again is likely to end the same way: save the full files with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` and this run id.`
+        : `Call this tool again naming a withheld reference in \`images\` to retry one on its own, or save the full file with \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` and this run id.`,
     );
   }
 

@@ -38,21 +38,20 @@ describe("the Pipelex API boundary lint rules", () => {
 
   it("refuse constructing a local subclass outside the factory", async () => {
     const code = [
-      'import { SizeGuardedPipelexApiClient } from "./upload-ceiling.js";',
-      "export const client = new SizeGuardedPipelexApiClient({});",
+      'import { GuardedPipelexApiClient } from "./guarded.js";',
+      "export const client = new GuardedPipelexApiClient({});",
     ].join("\n");
 
     expect(await boundaryViolations(code, PROBE)).toEqual(["pipelex/sdk-client-factory"]);
   });
 
-  it("refuse subclassing an SDK client outside the file configured for it", async () => {
+  it("refuse subclassing an SDK client", async () => {
     const code = [
       'import { PipelexApiClient } from "@pipelex/sdk";',
       "export class Sneaky extends PipelexApiClient {}",
     ].join("\n");
 
     expect(await boundaryViolations(code, PROBE)).toEqual(["pipelex/sdk-client-factory"]);
-    expect(await boundaryViolations(code, "src/capabilities/upload-ceiling.ts")).toEqual([]);
   });
 
   it("refuse a bare fetch outside the files exempted from it", async () => {

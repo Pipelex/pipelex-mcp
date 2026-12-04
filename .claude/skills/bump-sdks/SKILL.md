@@ -101,13 +101,13 @@ grep -rn "interface .*Client" src/ --include="*.ts" | grep -v test
 grep -rn "PipelexApiClient" src/ --include="*.ts" | grep -v test
 ```
 
-They live in `src/capabilities/` — the catalog client, the shared method-fetch client, and the validation, inputs, prepare, attachment-upload and run clients, plus the `SizeGuardedPipelexApiClient` subclass in `upload-ceiling.ts` that overrides the `upload` wire call. For each seam whose methods appear in a breaking bullet:
+They live in `src/capabilities/` — the catalog client, the shared method-fetch client, and the validation, inputs, prepare, attachment-upload and run clients. For each seam whose methods appear in a breaking bullet:
 
 1. Read the local interface's declared signature.
 2. Read the new SDK's actual signature (`node_modules/@pipelex/sdk/dist/**/*.d.ts` after Step 5, or, before it, the source a version released from `pipelex-sdk` was built from: `git -C ../pipelex-sdk show "v${TARGET}:js/src/<file>"`).
 3. Update the local interface to match, then follow the call site through — a return-shape change usually means the projection function downstream needs reworking too, not just the type. A method that now returns a page object rather than an array is the canonical example: the interface, the call site, *and* the projection all move.
 
-`SizeGuardedPipelexApiClient` deserves its own look on any SDK bump: it overrides `upload` specifically because that is the one seam both upload paths funnel through. If the SDK reorganises where the wire call happens, that override can go silently dead — it would still compile.
+The results reads deserve their own look on any SDK bump: `run.ts`, `images.ts`, `artifacts.ts` and `shared.ts`'s `withStoredTextConcepts` turn off what `getRunResult` fetches by default (`loadStoredTexts`, `followArtifactLinks`). A new default that fetches more would still compile.
 
 ### 4b — The test fakes
 
@@ -154,10 +154,11 @@ Then show the user the resulting diff of `package.json`: each entry should have 
 ## Step 6 — Run the checks
 
 ```bash
-make all
+make check
+npx vitest run src/server.test.ts   # the contract snapshot, the test a re-resolved dependency breaks first
 ```
 
-That is clean + check + test: lint, format check, the text budgets, the tsup workshop bundle, typecheck, and Vitest.
+`make check` is lint, format check, the text budgets, the tsup workshop bundle and typecheck. In this public repository the whole Vitest suite does not run locally: it runs on the pull request's CI (`quality-checks.yml` runs `make all`), drafts included, once the bump is pushed in Step 10. Run any other test the Step 4 migrations touched by its file.
 
 **On failure**, show the errors and connect them back to Step 4 rather than dumping output. A failed contract snapshot (`workshop.contract.json`) with identical tool names usually means the install re-resolved a shared dependency — the mthds-ui 0.26.0 bump pulled `zod` from 4.4 to 4.6, which emits a nullable field as `type: [T, "null"]` rather than an `anyOf` — so compare the schemas semantically before updating the snapshot, and say in the changelog whether any schema moved. A typecheck error naming a client seam is the SDK telling you exactly which seam moved — that is the system working, not a surprise. If the failure traces to one of the 4e items, say so and ask how to proceed instead of guessing a fix.
 

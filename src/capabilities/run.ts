@@ -3,6 +3,7 @@ import {
   isTerminalRunStatus,
   locateStoredReferences,
   mainStuffNode,
+  renderProblemMarkdown,
   summarizeUsage,
 } from "@pipelex/sdk";
 import type {
@@ -42,7 +43,6 @@ import {
   MAX_IMAGE_CANDIDATE_ENTRIES,
   METHOD_REF_GRAMMAR,
   argumentProblem,
-  buildApiConfig,
   createPipelexApiClient,
   faultsProblem,
   filesSentSchema,
@@ -62,16 +62,24 @@ import {
   validateRunIdRequest,
   withFilesSent,
   storedTextsByShape,
+  LINKED_RESULT_BOUNDS,
+  allowsPlainHttp,
+  problemLine,
+  buildArtifactFetchConfig,
+  followResultLinks,
+  isLinkedArtifact,
+  withBigIntsAsText,
   withStoredTextConcepts,
   failedBeforeSending,
   markUnsent,
   withTooLargeNote,
 } from "./shared.js";
 import type {
-  ApiConfig,
   ApiNotes,
+  ArtifactFetchConfig,
   FileResolver,
   MethodTreeToSend,
+  ResultLinksClient,
   SubmittedFileInput,
 } from "./shared.js";
 import { methodTreeLimitsOf } from "./tree-limits.js";
@@ -123,13 +131,13 @@ export const mthdsRunInputSchema = {
     .string()
     .optional()
     .describe(
-      "The pipe to run, as a qualified domain.pipe_code — the same value mthds_inputs_template and mthds_prepare_inputs take as pipe_ref (the name mirrors each route: the run routes say pipe_code, the build routes say pipe_ref). Omit to run the bundle's declared main pipe (for a method_ref, the manifest's main_pipe).",
+      `The pipe to run, as a qualified domain.pipe_code — the same value ${WORKSHOP_TOOL_NAMES.inputsTemplate} and ${WORKSHOP_TOOL_NAMES.prepareInputs} take as pipe_ref (the name mirrors each route: the run routes say pipe_code, the build routes say pipe_ref). Omit to run the bundle's declared main pipe (for a method_ref, the manifest's main_pipe).`,
     ),
   inputs: z
     .record(z.string(), z.unknown())
     .optional()
     .describe(
-      "Method inputs — fill the template returned by mthds_inputs_template. Binary inputs ride reachable https URLs. Supply at most ONE of inputs / inputs_path.",
+      `Method inputs — fill the template returned by ${WORKSHOP_TOOL_NAMES.inputsTemplate}. Binary inputs ride reachable https URLs. Supply at most ONE of inputs / inputs_path.`,
     ),
   inputs_path: inputsPathSchema,
 };
@@ -257,7 +265,7 @@ const runUsageSchema = z.object({
   state: z
     .enum(["records", "no_inference", "unavailable"])
     .describe(
-      'Which reading the totals describe — read it first: "records" (inference calls were recorded), "no_inference" (the run made no inference, so the cost is 0), "unavailable" (the run reported no usage; the totals are null and assembly_error says whether that is because usage assembly broke).',
+      'Which reading the totals describe — read it first: "records" (inference calls were recorded), "no_inference" (the run made no inference, so the cost is 0), "unavailable" (the run reported no usage, or its records could not be read, which the summary says; the totals are null and assembly_error says whether that is because usage assembly broke).',
     ),
   cost_usd: z
     .number()
@@ -315,7 +323,9 @@ export const mthdsRunResultsOutputSchema = z.object({
   truncated: z
     .boolean()
     .optional()
-    .describe("True when main_stuff was bounded down; the full output rides the view-only _meta."),
+    .describe(
+      `True when main_stuff was bounded down; the full output rides the view-only _meta, unless the platform handed it back by reference, being too large for the results answer. ${WORKSHOP_TOOL_NAMES.downloadArtifacts} saves it whole.`,
+    ),
   image_candidates: z
     .array(z.string())
     .optional()
@@ -355,7 +365,7 @@ export const mthdsRunResultsOutputSchema = z.object({
   usage: runUsageSchema
     .optional()
     .describe(
-      'State "completed" only — token and USD-cost aggregates for the run, always present: read its state first. The full per-call record list rides the view-only _meta.tokens_usages.',
+      'State "completed" only — token and USD-cost aggregates for the run, always present: read its state first. The full per-call record list rides the view-only _meta.tokens_usages, unless the platform handed it back by reference.',
     ),
   available_view_specs: z
     .array(resultsViewSpecSchema)
@@ -509,7 +519,8 @@ export interface RunResultsResult {
    * The full, unbounded main output on raw MCP response metadata (rides
    * `_meta.main_stuff`). `structuredContent.main_stuff` is the bounded copy.
    * The model never reads `_meta`, so a programmatic consumer keeps the full
-   * result without the model paying for it.
+   * result without the model paying for it. Absent when the platform handed
+   * the output back by reference.
    */
   mainStuff?: unknown;
   /**
@@ -517,7 +528,8 @@ export interface RunResultsResult {
    * (rides `_meta.tokens_usages`). `structuredContent.usage` is the compact
    * run-level projection. Like `mainStuff`, it is carried so a programmatic
    * consumer keeps the full detail; the model never sees it (it is not in
-   * `structuredContent`). Absent when the run reported no usage list.
+   * `structuredContent`). Absent when the run reported no usage list, or when
+   * the platform handed it back by reference.
    */
   tokensUsages?: TokensUsageRecord[];
   /**
@@ -532,7 +544,7 @@ export interface RunResultsResult {
 }
 
 /** The slice of `PipelexApiClient` the run capabilities call (test seam). */
-interface RunClient {
+interface RunClient extends ResultLinksClient {
   start(options: PipelexStartOptions): Promise<PipelexRunResultStart>;
   getRunStatus(runId: string, options?: { signal?: AbortSignal }): Promise<RunRead>;
   getRunProgress(runId: string, options?: { signal?: AbortSignal }): Promise<RunProgress>;
@@ -541,7 +553,7 @@ interface RunClient {
   version?(): Promise<unknown>;
 }
 
-export interface RunContext extends ApiConfig, MethodVersionsAware, TreeLimitsAware {
+export interface RunContext extends ArtifactFetchConfig, MethodVersionsAware, TreeLimitsAware {
   client?: RunClient;
   /** Reads `{ path }` items and `method_dir` from disk; the workshop always sets it, and without one both are refused. */
   resolver?: FileResolver;
@@ -552,7 +564,7 @@ export interface RunContext extends ApiConfig, MethodVersionsAware, TreeLimitsAw
 }
 
 export function buildRunContext(env = process.env): RunContext {
-  return buildApiConfig(env);
+  return buildArtifactFetchConfig(env);
 }
 
 /** Request-shape checks on the mthds_run input, after `{ path }` resolution. */
@@ -582,7 +594,8 @@ export function validateRunRequest(input: ResolvedRunRequest): Problem[] {
 /**
  * Serialized-size cap for the model-facing copy of `main_stuff` (the
  * structured content and the fenced summary block). A tunable constant, not a
- * contract. The full output always rides the view-only `_meta`.
+ * contract. The full output rides the view-only `_meta`, unless the platform
+ * handed it back by reference (`LinkedArtifacts`).
  */
 export const MAIN_STUFF_CAP = 32 * 1024;
 
@@ -933,12 +946,13 @@ export function resultsResult(
   state: RunResultState,
   failedRead?: RunRead,
   conceptsProblem?: Problem,
+  linked?: LinkedArtifacts,
 ): RunResultsResult {
   switch (state.state) {
     case "running":
       return runningResult(state.pipeline_run_id, state.retry_after_seconds);
     case "completed":
-      return completedResult(state.pipeline_run_id, state.result, conceptsProblem);
+      return completedResult(state.pipeline_run_id, state.result, conceptsProblem, linked);
     case "failed":
       return failedResult(state, failedRead);
   }
@@ -959,6 +973,64 @@ function runningResult(runId: string, retryAfterSeconds: number | null): RunResu
 }
 
 /**
+ * Which artifacts of a results read the platform handed back by reference,
+ * being too large for its answer. They are read for what the result says of
+ * them, and never carried whole in it, `_meta` included.
+ */
+export interface LinkedArtifacts {
+  mainStuff: boolean;
+  tokensUsages: boolean;
+  /** Why the usage records could not be read, when they could not. */
+  usageProblem?: Problem;
+}
+
+/**
+ * The summary of a call whose run completed with an output handed back by
+ * reference that could not be read here: that the run completed, then the
+ * problem. The download tool is named only for a failure its larger bounds may
+ * get past (the size limit, the time), since it follows the same link under the
+ * same rules and fails as this call did on any other; the download tool itself
+ * says nothing was saved, and past its own size limit, which no caller can
+ * raise whatever the problem's next step says, where to read the output. The
+ * notes on the API in use are left out: what failed is the storage, not the API.
+ */
+export function unreadOutputSummary(
+  runId: string,
+  problem: Problem,
+  caller: "read" | "download" = "read",
+): string {
+  const completed = `Run \`${runId}\` completed, but its output is too large to travel in the results answer and could not be read from storage here.`;
+  const advice = caller === "download" ? unsavedOutputAdvice(problem) : unreadOutputAdvice(problem);
+  return [
+    advice === undefined ? completed : `${completed} ${advice}`,
+    renderProblemMarkdown(problem).trimEnd(),
+  ].join("\n\n");
+}
+
+function unsavedOutputAdvice(problem: Problem): string {
+  return problem.code === "client.download_limit_exceeded"
+    ? "Nothing was saved. This tool's size limit cannot be raised: read the output on the platform."
+    : "Nothing was saved.";
+}
+
+function unreadOutputAdvice(problem: Problem): string | undefined {
+  switch (problem.code) {
+    case "client.download_limit_exceeded":
+      return `This tool's size limit cannot be raised: \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id saves it to disk as \`main_stuff.json\` if it fits within that tool's larger limit.`;
+    case "client.timeout":
+      return `\`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id allows it more time, and may save it to disk as \`main_stuff.json\`.`;
+    default:
+      return undefined;
+  }
+}
+
+/** The sentence that says the usage is unknown because its records, handed back by reference, could not be read. */
+function linkedUsageNote(linked: LinkedArtifacts | undefined): string | undefined {
+  if (linked?.usageProblem === undefined) return undefined;
+  return `The run's usage records were handed back by reference and could not be read, so its usage is unknown here: ${problemLine(linked.usageProblem)}`;
+}
+
+/**
  * A completed result. `conceptsProblem` is the problem of a concept read that
  * failed (`withStoredTextConcepts`), named in the summary when the stored
  * texts had to be told by shape.
@@ -967,6 +1039,7 @@ function completedResult(
   runId: string,
   result: RunResults,
   conceptsProblem?: Problem,
+  linked?: LinkedArtifacts,
 ): RunResultsResult {
   // The SDK guarantees a non-null main_stuff on a completed run (it throws
   // MissingMainStuffError otherwise); reaching here without one is a contract
@@ -976,7 +1049,10 @@ function completedResult(
     throw new Error("Completed run results did not include main_stuff.");
   }
 
-  const { value: bounded, truncated } = boundMainStuff(result.main_stuff);
+  // What goes into the answer, where a bigint cannot travel. The walks below
+  // read the output as the SDK handed it back.
+  const sendable = withBigIntsAsText(result.main_stuff);
+  const { value: bounded, truncated } = boundMainStuff(sendable);
   const usage = summarizeUsage(result);
 
   // Every walk reads the FULL output, not the bounded copy: a reference pruned
@@ -1060,8 +1136,9 @@ function completedResult(
       candidates.length,
       texts,
       byShape.size === 0 ? undefined : conceptsUnreadNote(conceptsProblem),
+      linked,
     ),
-    mainStuff: result.main_stuff,
+    ...(linked?.mainStuff === true ? {} : { mainStuff: sendable }),
     // Both ride `_meta` like mainStuff: the full per-call list, and the
     // per-pipe rollup for a future detailed-cost surface. Kept off the
     // model-facing channels so they cost no model tokens now. Absent when the
@@ -1069,7 +1146,9 @@ function completedResult(
     ...(result.tokens_usages == null
       ? {}
       : {
-          tokensUsages: result.tokens_usages,
+          ...(linked?.tokensUsages === true
+            ? {}
+            : { tokensUsages: withBigIntsAsText(result.tokens_usages) as TokensUsageRecord[] }),
           usageByPipe: projectUsageByPipe(usage.by_pipe),
         }),
   };
@@ -1087,6 +1166,7 @@ function completedSummary(
   imageCandidates: number,
   texts: readonly ListedStoredText[],
   shapeNote: string | undefined,
+  linked: LinkedArtifacts | undefined,
 ): string {
   const fence =
     typeof bounded === "string"
@@ -1102,9 +1182,11 @@ function completedSummary(
   if (textsNote !== undefined) parts.push(textsNote);
   const stored = [
     storedFilesNote(storedFiles, imageCandidates),
-    saveNote(storedFiles, texts.length, truncated),
+    saveNote(storedFiles, texts.length, truncated, linked?.mainStuff === true),
   ].filter((sentence): sentence is string => sentence !== undefined);
   if (stored.length > 0) parts.push(stored.join(" "));
+  const usageNote = linkedUsageNote(linked);
+  if (usageNote !== undefined) parts.push(usageNote);
   return parts.join("\n\n");
 }
 
@@ -1152,8 +1234,7 @@ function storedTextsNote(texts: readonly ListedStoredText[]): string | undefined
  * reads it with its own file tools — so the sentence says so rather than leave
  * a cut output looking like the last word.
  */
-const TRUNCATION_NOTE =
-  "The output shown above was truncated to fit the response. `mthds_download_artifacts` with this run id saves all of it to disk as `main_stuff.json`, verbatim; read it there in full.";
+const TRUNCATION_NOTE = `The output shown above was truncated to fit the response. \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id saves all of it to disk as \`main_stuff.json\`, verbatim; read it there in full.`;
 
 /**
  * The run's stored files: how many there are, how many look like images, and
@@ -1183,7 +1264,10 @@ function storedFilesNote(storedFiles: number, imageCandidates: number): string |
  * moment to say that the output can reach the disk without the model retyping
  * it — which costs output tokens in proportion to the result and can alter it
  * silently — and, when the output references stored files, that their
- * presigned links expire within the hour. The summary is the channel that
+ * presigned links expire within the hour, or, in an output handed back by
+ * reference (`byReference`), that they may have expired already: the platform
+ * signs the links of an inline output as it answers, and the SDK reads a linked
+ * one as the run stored it. The summary is the channel that
  * reaches the agent at the moment it matters, and a model that does not know
  * the download tool retypes the output. A truncated result's own sentence
  * already names the tool, so without files there is nothing left to add.
@@ -1192,18 +1276,22 @@ function saveNote(
   storedFiles: number,
   storedTexts: number,
   truncated: boolean,
+  byReference: boolean,
 ): string | undefined {
   const texts = storedTexts > 0 ? " and each stored text as a text file" : "";
   if (storedFiles > 0) {
-    return `To keep this run, call \`mthds_download_artifacts\` with this run id: it saves the output verbatim as \`main_stuff.json\`, the full files${texts} beside it, under \`runs/<run_id>/\` — the presigned \`public_url\` links in the output expire within the hour, where that tool resolves a fresh one every time.`;
+    const links = byReference
+      ? "in this output, which was handed back by reference, are the ones the run stored and may have expired already"
+      : "in the output expire within the hour";
+    return `To keep this run, call \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id: it saves the output verbatim as \`main_stuff.json\`, the full files${texts} beside it, under \`runs/<run_id>/\` — the presigned \`public_url\` links ${links}, where that tool resolves a fresh one every time.`;
   }
   // A stored text is read in full only from disk, so the sentence is said
   // even beside the truncation note, which speaks of main_stuff.json alone.
   if (storedTexts > 0) {
-    return "To read a stored text in full, or to keep this run, call `mthds_download_artifacts` with this run id: it saves the output verbatim as `main_stuff.json` and each stored text as a text file beside it, under `runs/<run_id>/`. Never retype the output into a file yourself.";
+    return `To read a stored text in full, or to keep this run, call \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id: it saves the output verbatim as \`main_stuff.json\` and each stored text as a text file beside it, under \`runs/<run_id>/\`. Never retype the output into a file yourself.`;
   }
   if (truncated) return undefined;
-  return "To keep this output on disk, call `mthds_download_artifacts` with this run id: it writes it verbatim as `main_stuff.json` under `runs/<run_id>/`. Never retype it into a file yourself.";
+  return `To keep this output on disk, call \`${WORKSHOP_TOOL_NAMES.downloadArtifacts}\` with this run id: it writes it verbatim as \`main_stuff.json\` under \`runs/<run_id>/\`. Never retype it into a file yourself.`;
 }
 
 function failedResult(state: FailedRunState, failedRead: RunRead | undefined): RunResultsResult {
@@ -1497,19 +1585,47 @@ export async function getMthdsRunResults(
 
   let state: RunResultState;
   let conceptsProblem: Problem | undefined;
+  let linked: LinkedArtifacts;
+  // One budget for the whole call: the output comes first, then the concept
+  // facts, which say what its references are, then the usage records, whose
+  // totals are the least of a result.
+  const startedAt = Date.now();
+  const timeLeft = (): number => LINKED_RESULT_BOUNDS.timeoutMs - (Date.now() - startedAt);
   try {
     // The stored texts stay references: the SDK would load each one into the
     // output by default, putting back into a model's context what the runtime
     // kept out of it. A concept read that fails never fails the call: the
     // output is in hand, and its stored texts are told by shape.
     const client = runClient(context);
-    ({ state, conceptsProblem } = await withStoredTextConcepts(
-      client,
-      await client.getRunResult(input.run_id, {
-        artifacts: RUN_RESULTS_ARTIFACTS,
-        loadStoredTexts: false,
-      }),
-    ));
+    const read = await client.getRunResult(input.run_id, {
+      artifacts: RUN_RESULTS_ARTIFACTS,
+      loadStoredTexts: false,
+      followArtifactLinks: false,
+    });
+    const allowHttp = allowsPlainHttp(context);
+    const bounds = () => ({ ...LINKED_RESULT_BOUNDS, timeoutMs: timeLeft(), allowHttp });
+    linked = {
+      mainStuff: isLinkedArtifact(read, "main_stuff"),
+      tokensUsages: isLinkedArtifact(read, "tokens_usages"),
+    };
+    let whole: RunResultState;
+    try {
+      whole = await followResultLinks(client, read, ["main_stuff"], bounds());
+    } catch (err) {
+      const problem = problemOf(err);
+      return {
+        ...resultsErrorResult(problem, context),
+        summary: unreadOutputSummary(input.run_id, problem),
+      };
+    }
+    ({ state, conceptsProblem } = await withStoredTextConcepts(client, whole, allowHttp, bounds()));
+    // The output is in hand, so usage records that cannot be read cost their
+    // totals alone.
+    try {
+      state = await followResultLinks(client, state, ["tokens_usages"], bounds());
+    } catch (err) {
+      linked.usageProblem = problemOf(err);
+    }
   } catch (err) {
     return resultsErrorResult(problemOf(err), context);
   }
@@ -1523,7 +1639,7 @@ export async function getMthdsRunResults(
   // cannot read, `client.response_unreadable` of the 200 it came on, naming
   // the run.
   try {
-    return resultsResult(state, failedRead, conceptsProblem);
+    return resultsResult(state, failedRead, conceptsProblem, linked);
   } catch (err) {
     return resultsErrorResult(
       buildProblem(
@@ -1625,8 +1741,10 @@ export function runResultsToolResult(result: RunResultsResult) {
     // unbounded main output, the FULL per-call token-usage list, and the
     // per-pipe usage rollup ride `_meta`, never structuredContent, so the model
     // never pays their tokens while a raw MCP consumer can still retain them.
-    // Keys mirror the API field names (usage_by_pipe is the SDK's per-pipe
-    // rollup, projected onto this tool's row shape).
+    // An output or a usage list the platform handed back by reference is left
+    // out, being too large for an answer. Keys mirror the API field names
+    // (usage_by_pipe is the SDK's per-pipe rollup, projected onto this tool's
+    // row shape).
     _meta: {
       main_stuff: result.mainStuff,
       tokens_usages: result.tokensUsages,
