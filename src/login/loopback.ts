@@ -20,7 +20,7 @@
  * connection, a browser's idle keep-alive or speculative socket included, so
  * the command exits as soon as it is done.
  *
- * The page's side of the contract is `pipelex-app/src/lib/cli-login.ts`: it
+ * The page's side of the contract is `pipelex-studio/src/lib/cli-login.ts`: it
  * takes `callback_port` from 1 to 65535 and a `state` matching
  * `[A-Za-z0-9._~-]{1,256}`, and redirects to
  * `http://127.0.0.1:<port>/callback?api_key=<key>&state=<state>`.

@@ -649,7 +649,7 @@ export const mthdsSaveMethodTool = defineTool({
     readOnlyHint: false,
     // A save REPLACES the method's draft, its whole tree, so a save aimed at
     // the wrong method_id, or one from an unlinked folder, which sends no
-    // token, overwrites somebody's work, the webapp's autosaved draft included.
+    // token, overwrites somebody's work, the Studio's autosaved draft included.
     // That is what this annotation is for: it is the one thing a host reads to
     // decide whether to confirm before calling.
     destructiveHint: true,

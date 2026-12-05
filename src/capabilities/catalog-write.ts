@@ -113,7 +113,7 @@ import {
  * versions numbered from 1, which only a publish adds. The draft write is a
  * compare-and-swap on the draft's token (`updated_at`), which the link file
  * records, so a save never replaces a draft that moved since this folder
- * synced with it — the webapp autosaves the same draft. A pull reads the draft
+ * synced with it — the Studio autosaves the same draft. A pull reads the draft
  * by default and a published version on `mt_…@<n>`.
  *
  * **The invariants**, and what holds each one:
@@ -901,9 +901,9 @@ async function saveToCatalog(
     // token is the caller's when given, and otherwise the link file's — the
     // claim above already proved it names this method — so a save from a
     // linked folder never replaces a draft somebody saved since this folder
-    // synced, the webapp's autosave included. Only a save from an unlinked
+    // synced, the Studio's autosave included. Only a save from an unlinked
     // folder is last-writer-wins. `input_data` is omitted, which keeps the
-    // form inputs a webapp user saved, and so is the name: a rename is its own
+    // form inputs a Studio user saved, and so is the name: a rename is its own
     // call below.
     const draftInput: MethodDraftInput = {
       tree: source,
@@ -931,7 +931,7 @@ async function saveToCatalog(
     //
     // Only the NAME is taken from the rename's answer. The rename returns the
     // row as it stands, so a save that landed between the two calls — the
-    // webapp autosaves — would hand back another writer's draft and token:
+    // Studio autosaves — would hand back another writer's draft and token:
     // recording that token beside these files would let the next save from
     // here replace that draft without a conflict, and a publish under it would
     // publish content nobody here has seen. The draft write's own snapshot is
@@ -939,7 +939,7 @@ async function saveToCatalog(
     //
     // A name that is the one the link recorded is not a rename asked for: it
     // is what an agent reads back out of the link file, and when the method
-    // was renamed elsewhere since — in the webapp, by a teammate — sending it
+    // was renamed elsewhere since — in the Studio, by a teammate — sending it
     // would quietly undo that rename. The stored name is kept, and the link
     // written below records it, so saving again with the old name is then a
     // rename the caller means.
@@ -1278,7 +1278,7 @@ async function draftConflictProblem(
     : "";
   return {
     ...problem,
-    message: `The method's draft was last saved at ${current.updated_at}, not ${sent.token}${source}. Nothing was written. Somebody saved this method's draft since this folder synced with it — the webapp saves as it edits. Pull it with ${WORKSHOP_TOOL_NAMES.getMethod} into a folder of its own to compare, then decide with the user what to keep. To replace their draft knowingly, save again with expected_updated_at set to the draft's current updated_at. If that updated_at is your own last save's (one whose link write failed), pull the method into this folder to refresh the link.`,
+    message: `The method's draft was last saved at ${current.updated_at}, not ${sent.token}${source}. Nothing was written. Somebody saved this method's draft since this folder synced with it — the Studio saves as it edits. Pull it with ${WORKSHOP_TOOL_NAMES.getMethod} into a folder of its own to compare, then decide with the user what to keep. To replace their draft knowingly, save again with expected_updated_at set to the draft's current updated_at. If that updated_at is your own last save's (one whose link write failed), pull the method into this folder to refresh the link.`,
   };
 }
 
@@ -2481,7 +2481,7 @@ function storedNameRefusal(
         file: name,
         message: `The stored method names a file this pull will not write: \`${name}\` — ${reason}.`,
         remedy:
-          "No files were written. A method's file paths come from whoever saved it, and output_dir may hold more than this method; fix the path in the webapp editor, or pull without output_dir to read the files inline.",
+          "No files were written. A method's file paths come from whoever saved it, and output_dir may hold more than this method; fix the path in the Studio's editor, or pull without output_dir to read the files inline.",
       },
     ),
   );
@@ -2917,7 +2917,7 @@ function emptyTreeError(context: CatalogWriteContext, version: number | "draft")
           version === "draft"
             ? "The stored method's draft holds no file yet."
             : `Version ${version} of the stored method holds no file.`,
-        remedy: `The method exists but is empty — a different answer from an unknown id, which the catalog reports as pipelex.catalog.not_found. Open it in the Pipelex webapp and save into it, or save a folder into it from here with ${WORKSHOP_TOOL_NAMES.saveMethod} and this method_id.`,
+        remedy: `The method exists but is empty — a different answer from an unknown id, which the catalog reports as pipelex.catalog.not_found. Open it in the Pipelex Studio and save into it, or save a folder into it from here with ${WORKSHOP_TOOL_NAMES.saveMethod} and this method_id.`,
       },
     ),
   );
