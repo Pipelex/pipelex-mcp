@@ -96,7 +96,7 @@ async function draftTokenOf(
  * {@link FIXTURE_TREE_PATH}. The write arm writes the draft alone, and a draft
  * write replaces the whole tree, so the stored tree is exactly that one file
  * after a re-run. It omits `input_data`, which keeps the stored form inputs, so
- * any saved against the fixture from the webapp survive a re-seed, and it is a
+ * any saved against the fixture from the Studio survive a re-seed, and it is a
  * compare-and-swap on the token just read, so a concurrent edit is refused
  * rather than overwritten.
  */
