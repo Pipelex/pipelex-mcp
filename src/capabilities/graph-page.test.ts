@@ -61,6 +61,17 @@ function embeddedSources(page: string): unknown {
   return JSON.parse(match[1]);
 }
 
+/** The parsed `pipelex-config` embed of a page, the props the viewer is mounted with. */
+function embeddedConfig(page: string): unknown {
+  const match = /<script type="application\/json" id="pipelex-config">([\s\S]*?)<\/script>/.exec(
+    page,
+  );
+  if (match?.[1] === undefined) {
+    throw new Error("the page carries no pipelex-config element");
+  }
+  return JSON.parse(match[1]);
+}
+
 const BUNDLE = 'domain = "demo"\nmain_pipe = "main"\n';
 
 /**
@@ -129,6 +140,16 @@ describe("renderGraphPage", () => {
     expect(page).toContain('<div id="app-container"><div id="root">');
     expect(embeddedSources(page)).toEqual([{ name: "bundle.mthds", content: BUNDLE }]);
     expect(page).toContain('<script type="application/json" id="pipelex-config">{');
+  });
+
+  it("draws the method in the simple style, top to bottom", () => {
+    expect(embeddedConfig(page)).toEqual({
+      direction: "TB",
+      foldMode: "expanded",
+      graphStyle: "simple",
+      showControllers: true,
+      theme: "system",
+    });
   });
 
   it("keeps method text that quotes a closing script tag inside the embed", () => {

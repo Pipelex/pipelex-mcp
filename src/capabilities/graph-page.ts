@@ -69,7 +69,7 @@ const CDN = "https://cdn.jsdelivr.net/npm";
  * version and both hashes against the installed package, and
  * `graph-page.e2e.ts` checks the hashes against the files jsDelivr serves.
  */
-export const GRAPH_VIEWER_VERSION = "0.27.0";
+export const GRAPH_VIEWER_VERSION = "0.68.0";
 
 /** The layout engine the standalone viewer expects as a global, at the version mthds-ui depends on. */
 export const ELKJS_VERSION = "0.11.1";
@@ -77,7 +77,7 @@ export const ELKJS_VERSION = "0.11.1";
 export const GRAPH_PAGE_ASSETS = {
   viewerStylesheet: {
     url: `${CDN}/@pipelex/mthds-ui@${GRAPH_VIEWER_VERSION}/dist/standalone/graph-viewer.css`,
-    integrity: "sha384-gslj/GPu4dd1j4bHBlsw9gyFQ5KBD2yWs2t73E8/tsUAaWkEEWUmQ63wrrAz+BPe",
+    integrity: "sha384-nqxTV1lu9Aa/stNz2+VDotR0epy1cqk3X07ksaU/IGBVlJfVnpNluSWpR20L8EWP",
   },
   elkScript: {
     url: `${CDN}/elkjs@${ELKJS_VERSION}/lib/elk.bundled.js`,
@@ -85,14 +85,22 @@ export const GRAPH_PAGE_ASSETS = {
   },
   viewerScript: {
     url: `${CDN}/@pipelex/mthds-ui@${GRAPH_VIEWER_VERSION}/dist/standalone/graph-viewer.js`,
-    integrity: "sha384-Ph9EyLtFeVH9JZxAqjGrGsbL9V5lHlOuxeTrlQgK0DDPkt/8M55DkTlR5Qb53lS6",
+    integrity: "sha384-H4A/b85iY68SZrHYVQoqdFWCXO4aeZP70GcX1sBlhGreq00Hgsr5oGoyfWEYm+1C",
   },
 } as const satisfies Record<string, PinnedAsset>;
 
-/** The viewer's `pipelex-config` embed: the graph top to bottom, every controller shown. */
+/**
+ * The viewer's `pipelex-config` embed: the graph top to bottom, in the simple
+ * style, mthds-ui's drawing of what the method means in plain words, which a
+ * builder opening the page reads before the operator-level detail. The page
+ * folds nothing itself (`foldMode: "expanded"`): the simple style folds the
+ * groups that reach no verdict, decision or file on its own, and the reader
+ * can switch to the detailed style from the viewer's toolbar.
+ */
 const VIEWER_CONFIG = {
   direction: "TB",
   foldMode: "expanded",
+  graphStyle: "simple",
   showControllers: true,
   theme: "system",
 } as const;
