@@ -69,7 +69,7 @@ const CDN = "https://cdn.jsdelivr.net/npm";
  * version and both hashes against the installed package, and
  * `graph-page.e2e.ts` checks the hashes against the files jsDelivr serves.
  */
-export const GRAPH_VIEWER_VERSION = "0.68.1";
+export const GRAPH_VIEWER_VERSION = "0.69.0";
 
 /** The layout engine the standalone viewer expects as a global, at the version mthds-ui depends on. */
 export const ELKJS_VERSION = "0.11.1";
@@ -77,7 +77,7 @@ export const ELKJS_VERSION = "0.11.1";
 export const GRAPH_PAGE_ASSETS = {
   viewerStylesheet: {
     url: `${CDN}/@pipelex/mthds-ui@${GRAPH_VIEWER_VERSION}/dist/standalone/graph-viewer.css`,
-    integrity: "sha384-jFcnHOvzFbZF7wTxyz6vqmd0gFHPww3EBWRGqYWQovwLv1Umk28gaAbED2YcBHCs",
+    integrity: "sha384-8HcfJaZ0n1IYdgWl2tw6xXzOShlz85jAEbOLHUOB4ztCTIOrpVo3alEywyUU6E8/",
   },
   elkScript: {
     url: `${CDN}/elkjs@${ELKJS_VERSION}/lib/elk.bundled.js`,
@@ -85,7 +85,7 @@ export const GRAPH_PAGE_ASSETS = {
   },
   viewerScript: {
     url: `${CDN}/@pipelex/mthds-ui@${GRAPH_VIEWER_VERSION}/dist/standalone/graph-viewer.js`,
-    integrity: "sha384-GFMuX5YpiPeLw7rBibSndLxyfRN3G4+YrymRVs7T6p+x1kMmeNQH9ExyXqC3WMgn",
+    integrity: "sha384-HbVvIwV+Jm8E7VyQAW5ChK4YCmM4GRjI3BFTJJ0/vwbZqhoKstpxgQnJunVZ/UHT",
   },
 } as const satisfies Record<string, PinnedAsset>;
 
