@@ -6,6 +6,7 @@ This is the changelog of the workshop, `@pipelex/mcp` on npm: the MCP server the
 
 ### Changed
 
+- **The method graph page draws the method's meaning**: the `method-graph.html` that `mthds_validate` writes now loads `@pipelex/mthds-ui` 0.68.1's viewer and opens in its simple style, the method in plain words, with steps titled in its own words, arrows marked by the values they carry, verdicts, decisions and printed files, and folded groups the reader can open; a style switch on the viewer's toolbar turns it to the detailed drawing, framed by the method's controller groups, and back. A page written by an earlier version draws as before until the method is validated again.
 - **The login and the catalog tools name the Pipelex Studio**: `login`'s help and messages, and the messages of `mthds_save_method` and `mthds_get_method` that send you to the editor, now call it the Pipelex Studio, the product's new name, where they said the Pipelex app or the webapp; the address the login opens, `app.pipelex.com`, and the `PIPELEX_APP_URL` variable that overrides it are unchanged.
 
 ## [0.30.0] - 2026-12-04
