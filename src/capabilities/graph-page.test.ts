@@ -142,12 +142,13 @@ describe("renderGraphPage", () => {
     expect(page).toContain('<script type="application/json" id="pipelex-config">{');
   });
 
-  it("draws the method in the simple style, top to bottom", () => {
+  it("opens on the simple style, top to bottom, with the switch to the detailed one", () => {
     expect(embeddedConfig(page)).toEqual({
       direction: "TB",
       foldMode: "expanded",
       graphStyle: "simple",
       showControllers: true,
+      styleMenu: true,
       theme: "system",
     });
   });
