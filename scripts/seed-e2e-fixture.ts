@@ -142,7 +142,7 @@ async function main(): Promise<void> {
   // Before any write: the seed writes durable methods into whichever
   // organization the key acts for, so it confirms that organization first.
   const account = await requireLiveAccount();
-  write("pipelex-mcp — seeding the live e2e fixture methods");
+  write("pipelex-code-mcp — seeding the live e2e fixture methods");
   write(`  target:  ${config.baseUrl}`);
   write(`  account: ${account}`);
   write(`  names:   ${FIXTURE_METHOD_NAME}, ${CATALOG_WRITE_FIXTURE_NAME}`);

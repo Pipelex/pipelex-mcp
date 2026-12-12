@@ -92,7 +92,7 @@ function fileSlotOf(inputs: MainPipeInputSignature[]): MainPipeInputSignature {
 }
 
 beforeAll(async () => {
-  workRoot = await mkdtemp(join(tmpdir(), "pipelex-mcp-prepare-address-"));
+  workRoot = await mkdtemp(join(tmpdir(), "pipelex-code-mcp-prepare-address-"));
   const config = liveApiConfig();
   const contexts = buildLocalToolContexts(
     { ...process.env, PIPELEX_BASE_URL: config.baseUrl, PIPELEX_API_KEY: config.apiKey },

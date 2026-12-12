@@ -19,8 +19,8 @@ describe("localFileResolver", () => {
   let outsideDir: string;
 
   beforeEach(async () => {
-    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-root-"));
-    outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-outside-"));
+    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-root-"));
+    outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-outside-"));
   });
 
   afterEach(async () => {
@@ -172,8 +172,8 @@ describe("localMethodFileResolver", () => {
   const MAX_BYTES = 1024;
 
   beforeEach(async () => {
-    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-root-"));
-    outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-outside-"));
+    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-root-"));
+    outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-outside-"));
     await place("methods/invoice/invoice.mthds");
   });
 

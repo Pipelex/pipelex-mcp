@@ -30,8 +30,8 @@ describe("inputs_path on the workshop", () => {
   let outsideDir: string;
 
   beforeEach(async () => {
-    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-inputs-root-"));
-    outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-inputs-outside-"));
+    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-inputs-root-"));
+    outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-inputs-outside-"));
   });
 
   afterEach(async () => {

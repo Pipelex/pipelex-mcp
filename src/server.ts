@@ -18,8 +18,9 @@ import type { LocalToolContexts, LocalToolDefinition } from "./tools.js";
 // Version is sourced from the workshop's own package.json so the MCP handshake
 // always reports the shipped release — the /release skill bumps package.json
 // alone, and a hardcoded copy here would silently drift (it did: 0.1.0 vs a
-// 0.4.0 package). The workshop is the Pipelex plugin's server, so it is named
-// `pipelex-plugin`; the Pipelex connector, a separate product, is `pipelex`.
+// 0.4.0 package). The workshop was the Pipelex plugin's server, so it is named
+// `pipelex-plugin`, a name it keeps as the Pipelex Code plugin's server; the
+// hosted Pipelex MCP, a separate product, is `pipelex`.
 export const LOCAL_SERVER_INFO = {
   name: "pipelex-plugin",
   version: pkg.version,
@@ -35,14 +36,14 @@ export const LOCAL_SERVER_INFO = {
  * host that cuts keeps the head, so the order of the steps comes first.
  */
 export const LOCAL_SERVER_INSTRUCTIONS = [
-  "This is the Pipelex plugin's local workshop for executable AI methods written in MTHDS (.mthds).",
+  "This is the Pipelex Code plugin's local MCP server for executable AI methods written in MTHDS (.mthds).",
   "The usual flow: `mthds_list_methods` to find a saved method, `mthds_validate`,",
   "`mthds_inputs_template` and fill it, `mthds_prepare_inputs`, `mthds_run`, then",
   "`mthds_run_status` and `mthds_run_results` with the run id, and `mthds_show_images` to see",
   "a picture it produced or `mthds_download_artifacts` to save its output and files.",
   "A method only turns the inputs it is given into results; fetching from mail, drives or business",
   "systems, running on a schedule and writing back are up to whatever calls it.",
-  "When the Pipelex connector's `pipelex_*` tools are also present, use these `mthds_*` tools for all",
+  "When the Pipelex MCP's `pipelex_*` tools are also present, use these `mthds_*` tools for all",
   "method work and never mix the two, which can be signed in to different organizations.",
   "`mthds_codegen` turns a method into typed code, `mthds_models` lists and checks model references,",
   "`mthds_save_method` saves a folder as a draft, `mthds_get_method` pulls one back,",

@@ -13,7 +13,7 @@
 #
 # `npm publish` is run without `--tag`, so it writes the `latest` dist-tag:
 # publishing an older version after a newer one has shipped points
-# `npx @pipelex/mcp` at the older workshop. The tag job needs no guard: it
+# `npx @pipelex/code-mcp` at the older workshop. The tag job needs no guard: it
 # leaves an existing tag alone, and creating an absent tag on its own commit is
 # right however `main` has moved.
 #

@@ -1,8 +1,8 @@
 ---
 name: release
 description: >
-  Cut a release of pipelex-mcp's MCP server, the workshop, published to npm as
-  @pipelex/mcp (release/vX.Y.Z, tag vX.Y.Z). Makes the release worktree, bumps
+  Cut a release of pipelex-code-mcp's MCP server, the workshop, published to npm as
+  @pipelex/code-mcp (release/vX.Y.Z, tag vX.Y.Z). Makes the release worktree, bumps
   the workshop's package.json and the package-lock.json that follows, promotes
   its changelog entry (whose heading carries no prefix), runs the quality
   gates, makes one commit, and opens a pull request to main, whose merge is
@@ -10,22 +10,22 @@ description: >
   release", "bump version", "prepare a release", "make a release", "ship it",
   "release the workshop", "create release branch", "promote dev to main",
   "publish to npm", or any variation of shipping a new version of
-  pipelex-mcp. Changelog content passed inline ("/release Added a codegen
+  pipelex-code-mcp. Changelog content passed inline ("/release Added a codegen
   target") becomes the entry. The merge is landed by /ledger-land, never by
   this skill.
 ---
 
-# Releasing pipelex-mcp
+# Releasing pipelex-code-mcp
 
-The procedure is the workspace release play, [`docs/workspace/releasing.md`](../../../../docs/workspace/releasing.md) at the workspace root — read it first, then run it with what follows. The repo key is `pipelex-mcp`, the base is `dev`, and the pull request targets `main`: `guard-branches.yml`'s `gate-main` job refuses any head branch into `main` but a release branch, so there is no other way in.
+The procedure is the workspace release play, [`docs/workspace/releasing.md`](../../../../docs/workspace/releasing.md) at the workspace root — read it first, then run it with what follows. The repo key is `pipelex-code-mcp`, the base is `dev`, and the pull request targets `main`: `guard-branches.yml`'s `gate-main` job refuses any head branch into `main` but a release branch, so there is no other way in.
 
 ## What a release is here
 
-**This repository ships one server, the workshop: `@pipelex/mcp` on npm, the stdio server the Pipelex plugin runs.** It is one package at the repository root: its version lives in `package.json` and its changelog in `CHANGELOG.md`; the release branch is `release/vX.Y.Z`, the tag `vX.Y.Z`, and what the merge ships is an npm publish. The hosted Pipelex connector for chat hosts is a separate product with its own repository and releases, and nothing here releases it.
+**This repository ships one server, the workshop: `@pipelex/code-mcp` on npm, the stdio server the Pipelex Code plugin runs.** It is one package at the repository root: its version lives in `package.json` and its changelog in `CHANGELOG.md`; the release branch is `release/vX.Y.Z`, the tag `vX.Y.Z`, and what the merge ships is an npm publish. The hosted Pipelex MCP for chat hosts is a separate product with its own repository and releases, and nothing here releases it.
 
-**A release files nothing in the ledger.** Work another repo must do once this version is on npm, such as a consumer's move of its `@pipelex/mcp` floor, is filed with `ledger new --after-release pipelex-mcp@X.Y.Z`, or put on an item already open with `ledger link <id> --after-release pipelex-mcp@X.Y.Z`, and becomes ready by itself once this repository's checkout carries the `vX.Y.Z` tag or a later release's.
+**A release files nothing in the ledger.** Work another repo must do once this version is on npm, such as a consumer's move of its `@pipelex/code-mcp` floor, is filed with `ledger new --after-release pipelex-code-mcp@X.Y.Z`, or put on an item already open with `ledger link <id> --after-release pipelex-code-mcp@X.Y.Z`, and becomes ready by itself once this repository's checkout carries the `vX.Y.Z` tag or a later release's.
 
-The release worktree is `_pipelex-mcp--release`, made with `wt add pipelex-mcp release --branch release/vX.Y.Z`. `wt` resolves the base from `origin/dev`, copies the main checkout's `.env` by the default rule, and provisions with the Makefile's `install` target (`npm install` at the root) — which is what puts `node_modules` in the worktree for the gates below.
+The release worktree is `_pipelex-code-mcp--release`, made with `wt add pipelex-code-mcp release --branch release/vX.Y.Z`. `wt` resolves the base from `origin/dev`, copies the main checkout's `.env` by the default rule, and provisions with the Makefile's `install` target (`npm install` at the root) — which is what puts `node_modules` in the worktree for the gates below.
 
 **The back-merge's changelog is `ledger land`'s.** It protects the merge of `main` back into `dev` by rewriting the changelog at the repository root, which is where this repository keeps it, so a line `dev` added under `## [Unreleased]` cannot land under the version just released.
 
@@ -41,7 +41,7 @@ The tag is created by `git tag`, so it is **lightweight**, and the tag job leave
 
 ```bash
 gh run list --workflow=release.yml --limit 3 --json conclusion,event,headSha,url,createdAt   # the run whose headSha is the merge: success
-npm view @pipelex/mcp version                                                                # the registry's answer, X.Y.Z
+npm view @pipelex/code-mcp version                                                           # the registry's answer, X.Y.Z
 git fetch --tags --prune origin && git tag --list vX.Y.Z                                     # the tag the release branch spells
 ```
 

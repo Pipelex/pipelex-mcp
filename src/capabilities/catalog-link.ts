@@ -62,7 +62,7 @@ export function linkFileOf(dir: string): string {
 }
 
 /**
- * The name the link had up to `@pipelex/mcp` 0.25.0, at the top of the folder.
+ * The name the link had up to the workshop's 0.25.0 release, at the top of the folder.
  * It is never read as a link: the workshop keeps no backward compatibility.
  * It is only looked for, because a folder still holding it reads as unlinked
  * and its whole tree, the old file included, would be saved as the method.
@@ -83,10 +83,10 @@ export async function holdsLegacyLink(dir: string): Promise<boolean> {
 }
 
 const LINK_COMMENT =
-  "Written by the Pipelex workshop (@pipelex/mcp). This directory is saved on Pipelex as the method below. " +
+  "Written by the Pipelex workshop (@pipelex/code-mcp). This directory is saved on Pipelex as the method below. " +
   "Commit this file so that a teammate updates the same method instead of creating a second one. Do not hand-edit it.";
 
-const LINK_GENERATOR = "pipelex-mcp";
+const LINK_GENERATOR = "pipelex-code-mcp";
 
 export interface MethodLink {
   comment: string;
@@ -456,8 +456,8 @@ export function withLinkLock<T>(
 
 /**
  * The file whose exclusive transaction is the lock, in this user's private
- * directory under the home directory: `~/.local/state/pipelex-mcp` on POSIX
- * and `~/AppData/Local/pipelex-mcp` on Windows, the places a program keeps
+ * directory under the home directory: `~/.local/state/pipelex-code-mcp` on POSIX
+ * and `~/AppData/Local/pipelex-code-mcp` on Windows, the places a program keeps
  * state that is not configuration.
  *
  * `XDG_STATE_HOME` is deliberately not read, although the POSIX location is its
@@ -469,8 +469,8 @@ export function linkLockFile(): string {
   const home = os.homedir();
   const dir =
     process.platform === "win32"
-      ? path.join(home, "AppData", "Local", "pipelex-mcp")
-      : path.join(home, ".local", "state", "pipelex-mcp");
+      ? path.join(home, "AppData", "Local", "pipelex-code-mcp")
+      : path.join(home, ".local", "state", "pipelex-code-mcp");
   return path.join(dir, "write-lock.sqlite");
 }
 

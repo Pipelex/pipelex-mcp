@@ -1,5 +1,5 @@
 /**
- * `npx -y @pipelex/mcp@latest login`: get a Pipelex API key through the
+ * `npx -y @pipelex/code-mcp@latest login`: get a Pipelex API key through the
  * browser, or have one pasted, check it, and save it in the home `.env`, where
  * the workshop reads it whenever its host passes no key. A port of
  * `pipelex login` (`pipelex/cli/commands/login/command.py`), so either login

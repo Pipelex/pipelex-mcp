@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 async function makeTempDir(): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-smoke-env-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-smoke-env-"));
   tempDirs.push(dir);
   return dir;
 }

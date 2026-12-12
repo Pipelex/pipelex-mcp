@@ -1,13 +1,13 @@
 /**
  * The publish guard: which dependencies the manifest may not carry when it is
- * published to npm as `@pipelex/mcp`.
+ * published to npm as `@pipelex/code-mcp`.
  *
  * A sprint builds the workshop against an unreleased upstream by pinning it:
  * `wt pin` writes the pin into `package.json`, the site `.worktree.toml`
  * declares, and the release train collapses it onto the shipped version before
  * the sprint branch merges. Nothing but the person running the train enforced
  * that collapse. `package.json` is both where a pin is written and what npm
- * publishes, so a pin that survived would reach every `npx @pipelex/mcp`
+ * publishes, so a pin that survived would reach every `npx @pipelex/code-mcp`
  * install: a git source needs git, and credentials for a private repository,
  * on every machine that installs it; a sprint prerelease ships code its
  * upstream never released.

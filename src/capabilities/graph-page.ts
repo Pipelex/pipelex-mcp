@@ -113,9 +113,11 @@ const VIEWER_CONFIG = {
  * The mark that makes a page this tool's own. It is a standard `generator`
  * meta element, so it says who wrote the file to anyone reading it, and it sits
  * at the top of the head, well inside {@link HEAD_BYTES}. It carries no
- * version: a page written by an older workshop is still this tool's to replace.
+ * version: a page written by an older release of this package is still this
+ * tool's to replace. It names the package, so a page the package wrote under its former
+ * name reads as foreign and is left alone.
  */
-export const GRAPH_PAGE_MARK = '<meta name="generator" content="@pipelex/mcp method-graph">';
+export const GRAPH_PAGE_MARK = '<meta name="generator" content="@pipelex/code-mcp method-graph">';
 
 /** Only the head of an existing file is read: a foreign file is never loaded whole just to be refused. */
 const HEAD_BYTES = 1024;
@@ -160,7 +162,7 @@ export function renderGraphPage(title: string, sources: readonly MthdsSource[]):
 <meta charset="utf-8">
 ${GRAPH_PAGE_MARK}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Written by mthds_validate, the Pipelex plugin's MCP server, from the .mthds files embedded below. Each validation of those files rewrites it, so an edit made here does not last. -->
+<!-- Written by mthds_validate, the Pipelex Code plugin's MCP server, from the .mthds files embedded below. Each validation of those files rewrites it, so an edit made here does not last. -->
 <title>${escapeHtml(title)}</title>
 ${stylesheetTag(GRAPH_PAGE_ASSETS.viewerStylesheet)}
 </head>

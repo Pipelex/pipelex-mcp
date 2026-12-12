@@ -65,7 +65,7 @@ export function npxCommand(platform: NodeJS.Platform = process.platform): string
  * it, `@latest` included, with the platform's {@link npxCommand}.
  */
 export function loginCommand(platform: NodeJS.Platform = process.platform): string {
-  return `${npxCommand(platform)} -y @pipelex/mcp@latest login`;
+  return `${npxCommand(platform)} -y @pipelex/code-mcp@latest login`;
 }
 
 /** The home directory's name under the user's home, when `PIPELEX_HOME` is not set. */

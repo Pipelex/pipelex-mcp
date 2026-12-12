@@ -418,7 +418,7 @@ export function validateCodegenWriteRequest(
         "output_dir",
         "not_writable_here",
         "This deployment has no working directory, so it cannot write a generated tree.",
-        `Writing the tree to disk is a local workshop capability — run the workshop server (npx @pipelex/mcp), which writes under the directory it was started in. ${WRITE_ARM_FALLBACK}`,
+        `Writing the tree to disk is a local workshop capability — run the workshop server (npx @pipelex/code-mcp), which writes under the directory it was started in. ${WRITE_ARM_FALLBACK}`,
       ),
     ];
   }

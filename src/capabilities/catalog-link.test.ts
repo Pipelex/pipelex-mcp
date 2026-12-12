@@ -30,7 +30,7 @@ let savedTmpdir: string | undefined;
 // reads HOME on every call, so no test contends with another file's writes,
 // and none writes into the real home directory.
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-link-lock-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-link-lock-"));
   savedHome = process.env.HOME;
   savedTmpdir = process.env.TMPDIR;
   process.env.HOME = path.join(root, "home");
@@ -136,7 +136,7 @@ describe("withLinkLock, the lock every workshop process takes to write", () => {
 
       expect(linkLockFile()).toBe(first);
       expect(first).toBe(
-        path.join(root, "home", ".local", "state", "pipelex-mcp", "write-lock.sqlite"),
+        path.join(root, "home", ".local", "state", "pipelex-code-mcp", "write-lock.sqlite"),
       );
       expect((await fs.stat(first)).isFile()).toBe(true);
     },
