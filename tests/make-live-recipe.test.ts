@@ -193,7 +193,7 @@ describe("the live targets' preflight", () => {
 
     expect(status).not.toBe(0);
     expect(output).toContain("ERROR: PIPELEX_E2E_API_KEY is not set, so no request was sent.");
-    expect(output).toContain("'test-account run pipelex-mcp -- make test-e2e'");
+    expect(output).toContain("'test-account run pipelex-code-mcp -- make test-e2e'");
     expect(output).toContain("They never read .env.");
     expect(output).not.toContain("no Pipelex API reachable");
   });
@@ -211,7 +211,7 @@ describe("the live targets' preflight", () => {
     expect(output).toContain(
       "ERROR: not set: PIPELEX_E2E_API_KEY_EXPECTED_ROLE PIPELEX_E2E_API_KEY_EXPECTED_EMAIL — nothing says which account PIPELEX_E2E_API_KEY must act for, so no request was sent.",
     );
-    expect(output).toContain("'test-account run pipelex-mcp -- make seed-e2e-fixture'");
+    expect(output).toContain("'test-account run pipelex-code-mcp -- make seed-e2e-fixture'");
     expect(output).not.toContain("no Pipelex API reachable");
     expect(output).not.toContain("plx_sk_env");
   });

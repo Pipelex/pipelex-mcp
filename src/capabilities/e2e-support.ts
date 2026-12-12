@@ -40,7 +40,7 @@ export const LIVE_API_KEY_ENV = "PIPELEX_E2E_API_KEY";
  * run`, under the registry's consumer entry for this repository, which hands
  * over the live pair and the key's expectations. Every refusal names it.
  */
-export const LIVE_RUN_COMMAND = "test-account run pipelex-mcp -- make <target>";
+export const LIVE_RUN_COMMAND = "test-account run pipelex-code-mcp -- make <target>";
 
 /**
  * Dev, not production: the Makefile's `LIVE_DEFAULT_BASE_URL`, repeated for a
