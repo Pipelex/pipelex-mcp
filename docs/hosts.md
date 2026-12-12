@@ -1,10 +1,10 @@
 # Registering the workshop in a host
 
-The workshop is this repository's stdio server. This page gives its registration in each host that spawns it, the environment variables it reads, and the working directory it is bound to. On Claude Code and Codex, the [Pipelex plugin](https://github.com/Pipelex/pipelex-plugins) runs this server for you, beside the skills that build methods, and on Mistral Vibe the plugin's install registers it with one `vibe mcp add` command (see [Mistral Vibe](#mistral-vibe-tui)). Register it by hand only where you do not use the plugin, and never beside it. A chatbot adds the hosted Pipelex connector by its address instead: see [Chat hosts use the Pipelex connector](../README.md#chat-hosts-use-the-pipelex-connector). The connector's tools are `pipelex_*` and the workshop's are `mthds_*`, so a host that ends up with both, as Claude Code does when a claude.ai connector syncs into it, can tell them apart, and the workshop's instructions tell the model to use its `mthds_*` tools for all method work there.
+The workshop is this repository's stdio server. This page gives its registration in each host that spawns it, the environment variables it reads, and the working directory it is bound to. On Claude Code and Codex, the [Pipelex Code plugin](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md) runs this server for you, under the server key `pipelex-code`, beside the skills that build methods, and on Mistral Vibe the plugin's install registers it with one `vibe mcp add` command (see [Mistral Vibe](#mistral-vibe-tui)). Register it by hand only where you do not use the plugin, and never beside it. A chatbot adds the hosted Pipelex connector by its address instead: see [Chat hosts use the Pipelex connector](../README.md#chat-hosts-use-the-pipelex-connector). The connector's tools are `pipelex_*` and the workshop's are `mthds_*`, so a host that ends up with both, as Claude Code does when a claude.ai connector syncs into it, can tell them apart, and the workshop's instructions tell the model to use its `mthds_*` tools for all method work there.
 
 The workshop is published as [`@pipelex/code-mcp`](https://www.npmjs.com/package/@pipelex/code-mcp). Hosts spawn it on demand with `npx -y @pipelex/code-mcp@latest` (bin `pipelex-code-mcp`); you do not install it globally. Every registration below spells it with `@latest`, which has `npx` look up the newest release at each start: with the bare package name, `npx` keeps starting whatever copy it cached first, an old server that ignores what was added since, the `login` argument included. It needs **Node.js 24.14.1 or later** and a `plx_sk_` platform key, saved by the login or passed in the host's registration as `PIPELEX_API_KEY` (see [Your API key](#your-api-key)): against the hosted Pipelex API every tool needs one, and only a local `pipelex-api` runner started without authentication answers `mthds_validate`, `mthds_inputs_template` and `mthds_codegen` without a key.
 
-The registration name is yours to choose; these snippets use `pipelex` (which yields `mcp__pipelex__mthds_validate`-style tool names). Whatever you call it, the server reports itself as `pipelex-plugin` in its MCP handshake.
+The registration name is yours to choose; these snippets use `pipelex-code`, the server key the Pipelex Code plugin registers the workshop under (which yields `mcp__pipelex-code__mthds_validate`-style tool names). Avoid `pipelex`: the Pipelex plugin registers the hosted Pipelex MCP under that key, and in Codex and Mistral Vibe a server key is global, so the two would clash. Whatever you call it, the server reports itself as `pipelex-plugin` in its MCP handshake.
 
 ## Your API key
 
@@ -28,12 +28,12 @@ On a machine whose browser cannot reach the command, over SSH or in a container,
 
 Spell the command with `@latest`: a copy of the package that `npx` cached before the login existed ignores the word `login` and starts the server, which then waits silently for a host. In Windows PowerShell 5.1, type `npx.cmd` where these commands say `npx`, as in `npx.cmd -y @pipelex/code-mcp@latest login`: under the execution policy Windows ships with, or one your IT department sets, PowerShell 5.1 refuses to run a typed `npx`, because it resolves to the `npx.ps1` script, while `npx.cmd` runs there, in PowerShell 7 and in `cmd` alike. On Windows, the login's own hints and the tools' messages that name it already spell it `npx.cmd`.
 
-The alternative is to set the key in the host's own configuration, as each registration below does with `PIPELEX_API_KEY`, pasting a key you created on the Developer page of the Pipelex Studio. A key the host passes always wins over the saved one, so to use the login's key, leave `PIPELEX_API_KEY` out of the registration, or empty; with the Pipelex plugin, leave its API key option empty on Claude Code, and on Codex leave `PIPELEX_API_KEY` unset in the shell you start it from; on Mistral Vibe the plugin's registration passes no key, so the workshop always uses the login's. A host that does not pass your shell's environment must also be given `PIPELEX_HOME` when you set it (see [Environment](#environment)).
+The alternative is to set the key in the host's own configuration, as each registration below does with `PIPELEX_API_KEY`, pasting a key you created on the Developer page of the Pipelex Studio. A key the host passes always wins over the saved one, so to use the login's key, leave `PIPELEX_API_KEY` out of the registration, or empty; with the Pipelex Code plugin, leave its API key option empty on Claude Code, and on Codex leave `PIPELEX_API_KEY` unset in the shell you start it from; on Mistral Vibe the plugin's registration passes no key, so the workshop always uses the login's. A host that does not pass your shell's environment must also be given `PIPELEX_HOME` when you set it (see [Environment](#environment)).
 
 ## Claude Code
 
 ```bash
-claude mcp add pipelex --env PIPELEX_API_KEY=plx_sk_... -- npx -y @pipelex/code-mcp@latest
+claude mcp add pipelex-code --env PIPELEX_API_KEY=plx_sk_... -- npx -y @pipelex/code-mcp@latest
 ```
 
 ## Codex
@@ -41,7 +41,7 @@ claude mcp add pipelex --env PIPELEX_API_KEY=plx_sk_... -- npx -y @pipelex/code-
 In `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.pipelex]
+[mcp_servers.pipelex-code]
 command = "npx"
 args = ["-y", "@pipelex/code-mcp@latest"]
 env = { PIPELEX_API_KEY = "plx_sk_..." }
@@ -54,7 +54,7 @@ In `~/.cursor/mcp.json`:
 ```json
 {
   "mcpServers": {
-    "pipelex": {
+    "pipelex-code": {
       "command": "npx",
       "args": ["-y", "@pipelex/code-mcp@latest"],
       "env": { "PIPELEX_API_KEY": "plx_sk_..." }
@@ -70,7 +70,7 @@ In `claude_desktop_config.json`:
 ```json
 {
   "mcpServers": {
-    "pipelex": {
+    "pipelex-code": {
       "command": "npx",
       "args": ["-y", "@pipelex/code-mcp@latest"],
       "env": { "PIPELEX_API_KEY": "plx_sk_..." }
@@ -81,21 +81,21 @@ In `claude_desktop_config.json`:
 
 ## Mistral Vibe (TUI)
 
-**With the Pipelex plugin, this command is how the workshop is registered.** It is one step of the plugin's install, copied verbatim from [the plugin's install guide](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#mistral-vibe), which gives the rest of it, the plugin's skills and hook:
+**With the Pipelex Code plugin, this command is how the workshop is registered.** It is one step of the plugin's install, copied verbatim from [the plugin's install guide](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#mistral-vibe), which gives the rest of it, the plugin's skills and hook:
 
 ```bash
-vibe mcp add pipelex --transport stdio --command npx --arg=-y --arg @pipelex/code-mcp@latest --startup-timeout-sec 60
+vibe mcp add pipelex-code --transport stdio --command npx --arg=-y --arg @pipelex/code-mcp@latest --startup-timeout-sec 60
 ```
 
-It writes a `pipelex` server into `~/.vibe/config.toml` (`$VIBE_HOME/config.toml` when `VIBE_HOME` is set), with no key in it. Keep the name `pipelex`, as the guide asks. Mistral Vibe spawns stdio servers with a minimal environment plus the server's own `env` table and expands no variables, so a key exported in your shell never reaches the workshop, which uses the key the login saved (see [Your API key](#your-api-key)). For the same reason, a `PIPELEX_HOME` you set goes on the command as `--env PIPELEX_HOME=<folder>`, and behind a proxy the command takes `--env HTTPS_PROXY=<proxy> --env NODE_USE_ENV_PROXY=1`, since Node.js's `fetch` reads the proxy variables only when `NODE_USE_ENV_PROXY` is set. Add them before you run it: a second `vibe mcp add pipelex` is refused. To have the plugin's hook validate your methods too, export the key in the shell you start Vibe from, `export PIPELEX_API_KEY=plx_sk_...`: the hook reads it there. `--startup-timeout-sec 60` raises Mistral Vibe's 10-second default because the first `npx` spawn fills the npm cache and takes longer than that. The same command registers the workshop without the plugin too.
+It writes a `pipelex-code` server into `~/.vibe/config.toml` (`$VIBE_HOME/config.toml` when `VIBE_HOME` is set), with no key in it. Keep the name `pipelex-code`, as the guide asks: the name `pipelex` belongs to the hosted Pipelex MCP, so a `pipelex` entry an earlier install wrote for the workshop is to be removed with `vibe mcp remove pipelex`, as the guide's [Coming from an earlier setup](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#coming-from-an-earlier-setup) says. Mistral Vibe spawns stdio servers with a minimal environment plus the server's own `env` table and expands no variables, so a key exported in your shell never reaches the workshop, which uses the key the login saved (see [Your API key](#your-api-key)). For the same reason, a `PIPELEX_HOME` you set goes on the command as `--env PIPELEX_HOME=<folder>`, and behind a proxy the command takes `--env HTTPS_PROXY=<proxy> --env NODE_USE_ENV_PROXY=1`, since Node.js's `fetch` reads the proxy variables only when `NODE_USE_ENV_PROXY` is set. Add them before you run it: a second `vibe mcp add pipelex-code` is refused. To have the plugin's hook validate your methods too, export the key in the shell you start Vibe from, `export PIPELEX_API_KEY=plx_sk_...`: the hook reads it there. `--startup-timeout-sec 60` raises Mistral Vibe's 10-second default because the first `npx` spawn fills the npm cache and takes longer than that. The same command registers the workshop without the plugin too.
 
-**Never register it both ways.** Mistral Vibe holds one server per name, so the command's `pipelex` entry and a hand-written one cannot sit side by side: `vibe mcp add` refuses a second one, saying the name is already configured, and a configuration that holds two servers of the same name refuses to start. If you already wrote the entry below, keep it, or swap it for the command's with `vibe mcp remove pipelex` followed by the command above, which keeps your key out of Vibe's session logs.
+**Never register it both ways.** Mistral Vibe holds one server per name, so the command's `pipelex-code` entry and a hand-written one cannot sit side by side: `vibe mcp add` refuses a second one, saying the name is already configured, and a configuration that holds two servers of the same name refuses to start. If you already wrote the entry below, keep it, or swap it for the command's with `vibe mcp remove pipelex-code` followed by the command above, which keeps your key out of Vibe's session logs.
 
 **By hand, in place of the command.** Append this to `~/.vibe/config.toml`:
 
 ```toml
 [[mcp_servers]]
-name = "pipelex"
+name = "pipelex-code"
 transport = "stdio"
 command = "npx"
 args = ["-y", "@pipelex/code-mcp@latest"]
@@ -106,7 +106,7 @@ PIPELEX_API_KEY = "plx_sk_..."
 PIPELEX_BASE_URL = ""
 ```
 
-**Append it at the end of the file**, after every top-level setting: pasted above one, the `[mcp_servers.env]` header claims that setting as an environment variable of the server, silently. And **Mistral Vibe copies its whole configuration, this `env` table included, into every session log** under `~/.vibe/logs/session/`, so your key is written there unredacted — redact it before you share a log, or leave `PIPELEX_API_KEY` empty here and run the login (see [Your API key](#your-api-key)). `PIPELEX_BASE_URL` stays empty for the hosted API — an empty value counts as unset — and any other variable `npx` needs, such as `HTTPS_PROXY` behind a proxy, goes in the same table. Two things to clear out of the file first: a `mcp_servers = []` line, which Mistral Vibe writes into a new config and which makes it refuse to start, since TOML cannot add a `[[mcp_servers]]` table to an array already written inline; and any `pipelex` server already there, the one `vibe mcp add` wrote included.
+**Append it at the end of the file**, after every top-level setting: pasted above one, the `[mcp_servers.env]` header claims that setting as an environment variable of the server, silently. And **Mistral Vibe copies its whole configuration, this `env` table included, into every session log** under `~/.vibe/logs/session/`, so your key is written there unredacted — redact it before you share a log, or leave `PIPELEX_API_KEY` empty here and run the login (see [Your API key](#your-api-key)). `PIPELEX_BASE_URL` stays empty for the hosted API — an empty value counts as unset — and any other variable `npx` needs, such as `HTTPS_PROXY` behind a proxy, goes in the same table. Two things to clear out of the file first: a `mcp_servers = []` line, which Mistral Vibe writes into a new config and which makes it refuse to start, since TOML cannot add a `[[mcp_servers]]` table to an array already written inline; and any `pipelex-code` server already there, the one `vibe mcp add` wrote included.
 
 ## Environment
 

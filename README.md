@@ -4,28 +4,28 @@
 <!-- Generated from the Pipelex onboarding source; this region is replaced from https://raw.githubusercontent.com/Pipelex/.github/main/onboarding/rendered/workshop-route.md — do not edit it here. -->
 ## Get started
 
-Pipelex lets you build AI methods with your coding agent and run them anywhere: as an MCP for chatbots, as a webapp for people, or via API for your software. This repository holds the Pipelex tools, which your coding agent gets with the Pipelex plugin: they run your methods and also work with the method files in your project.
+Pipelex lets you build AI methods with your coding agent and run them anywhere: as an MCP for chatbots, as a webapp for people, or via API for your software. This repository holds the Pipelex tools, which your coding agent gets with the Pipelex Code plugin: they run your methods and also work with the method files in your project.
 
 **1. Sign up at [app.pipelex.com](https://app.pipelex.com).**
 
 **2. Save your Pipelex key.** Run this once in a terminal, for every agent:
 
 ```bash
-npx -y @pipelex/mcp@latest login
+npx -y @pipelex/code-mcp@latest login
 ```
 
 It opens [app.pipelex.com](https://app.pipelex.com) in your browser, creates a key for your organization and saves it on your machine, where the Pipelex tools find it in every agent. It needs Node.js 24.14.1 or later on your `PATH`, as the plugin does, so check with `node --version` first. In Windows PowerShell, type `npx.cmd` where this line says `npx`.
 
-**3. Install the Pipelex plugin in your coding agent.** The plugin gives your agent the skills that build methods, run them and put them in your software, a hook that checks every edit, and the Pipelex tools.
+**3. Install the Pipelex Code plugin in your coding agent.** The plugin gives your agent the skills that build methods, run them and put them in your software, a hook that checks every edit, and the Pipelex tools.
 
 <details open><summary><b>Claude Code</b></summary>
 
 ```bash
 claude plugin marketplace add Pipelex/pipelex-plugins
-claude plugin install pipelex@pipelex-plugins
+claude plugin install pipelex-code@pipelex-plugins
 ```
 
-The plugin loads in your next Claude Code session; in a session already open, run `/reload-plugins`. The skills, the hook that checks every edit and the Pipelex tools load with it. The Pipelex tools use the key the login saved. To have the hook validate your methods too, run `/plugin configure pipelex@pipelex-plugins` in a session and paste a key (create one in your console at [app.pipelex.com](https://app.pipelex.com)): Claude Code stores it in your system keychain and hands it to the hook and to the Pipelex tools, in place of the login's key. Requires Claude Code 2.1.139 or later. The plugin's hook and the Pipelex tools run on Node.js, so you need Node.js 24.14.1 or later on your `PATH`.
+The plugin loads in your next Claude Code session; in a session already open, run `/reload-plugins`. The skills, the hook that checks every edit and the Pipelex tools load with it. The Pipelex tools use the key the login saved. To have the hook validate your methods too, run `/plugin configure pipelex-code@pipelex-plugins` in a session and paste a key (create one in your console at [app.pipelex.com](https://app.pipelex.com)): Claude Code stores it in your system keychain and hands it to the hook and to the Pipelex tools, in place of the login's key. Requires Claude Code 2.1.139 or later. The plugin's hook and the Pipelex tools run on Node.js, so you need Node.js 24.14.1 or later on your `PATH`.
 
 Claude Code also loads what you have added to your Claude account, so if you added the Pipelex MCP to Claude, Claude Code has it too. An agent with the plugin does not need the Pipelex MCP, and there is nothing to turn off: when both are present, the Pipelex MCP defers to the plugin's tools.
 
@@ -35,7 +35,7 @@ Claude Code also loads what you have added to your Claude account, so if you add
 
 ```bash
 codex plugin marketplace add Pipelex/pipelex-plugins
-codex plugin add pipelex@pipelex-plugins
+codex plugin add pipelex-code@pipelex-plugins
 ```
 
 Then start Codex. Its first session with the plugin opens a **Hooks need review** screen, because Codex runs no hook until you trust it: choose **Review hooks** to read the Pipelex hook and trust it, or **Trust all and continue**. The Pipelex tools use the key the login saved. To have the hook validate your methods too, export a key in your shell profile, `export PIPELEX_API_KEY=plx_sk_...` (create one in your console at [app.pipelex.com](https://app.pipelex.com)): Codex hands it to the hook and to the Pipelex tools, in place of the login's key. Requires Codex 0.141 or later, on macOS or Linux. The plugin's hook and the Pipelex tools run on Node.js, so you need Node.js 24.14.1 or later on your `PATH`.
@@ -44,16 +44,16 @@ Then start Codex. Its first session with the plugin opens a **Hooks need review*
 
 <details open><summary><b>Mistral Vibe</b></summary>
 
-If you set `PIPELEX_HOME`, add `--env PIPELEX_HOME=<folder>` to the `vibe mcp add` line before you run it: Vibe hands the Pipelex tools none of your shell's variables, and a second `vibe mcp add pipelex` is refused.
+If you set `PIPELEX_HOME`, add `--env PIPELEX_HOME=<folder>` to the `vibe mcp add` line before you run it: Vibe hands the Pipelex tools none of your shell's variables, and a second `vibe mcp add pipelex-code` is refused.
 
 ```bash
 # Get the plugin and link it into Vibe's plugins folder
 git clone https://github.com/Pipelex/pipelex-plugins.git ~/.local/share/pipelex-plugins
 mkdir -p "${VIBE_HOME:-$HOME/.vibe}/plugins"
-ln -s ~/.local/share/pipelex-plugins/pipelex-vibe "${VIBE_HOME:-$HOME/.vibe}/plugins/pipelex"
+ln -s ~/.local/share/pipelex-plugins/pipelex-code-vibe "${VIBE_HOME:-$HOME/.vibe}/plugins/pipelex-code"
 
 # Add the Pipelex tools to Vibe
-vibe mcp add pipelex --transport stdio --command npx --arg=-y --arg @pipelex/mcp@latest --startup-timeout-sec 60
+vibe mcp add pipelex-code --transport stdio --command npx --arg=-y --arg @pipelex/code-mcp@latest --startup-timeout-sec 60
 ```
 
 Then start a new Vibe session, where `/plugins` lists the plugin. Vibe has no plugin marketplace, so it loads the plugin from your copy of its repository, and the Pipelex tools go in your Vibe configuration, which starts them in your project. The tools use the key the login saved; to have the hook validate your methods too, export the key in the shell you start Vibe from, `export PIPELEX_API_KEY=plx_sk_...` (create one in your console at [app.pipelex.com](https://app.pipelex.com)). Requires Mistral Vibe 3.0.4 or later, on macOS or Linux. The plugin's hook and the Pipelex tools run on Node.js, so you need Node.js 24.14.1 or later on your `PATH`.
@@ -64,7 +64,7 @@ Then start a new Vibe session, where `/plugins` lists the plugin. Vibe has no pl
 
 > Design a method that reads an invoice PDF and returns the supplier, the total and the line items. Then run it on `~/Downloads/invoice.pdf` and save it to my Pipelex account.
 
-`/pipelex-design` writes the method, the hook checks it on every edit, `/pipelex-run` starts it and prints a run id you can come back to, and `/pipelex-catalog` saves it to your account, where your chatbot can run it too. Mistral Vibe names the plugin's skills after it: `/pipelex:pipelex-design` and so on.
+`/pipelex-design` writes the method, the hook checks it on every edit, `/pipelex-run` starts it and prints a run id you can come back to, and `/pipelex-catalog` saves it to your account, where your chatbot can run it too. Mistral Vibe names the plugin's skills after it: `/pipelex-code:pipelex-design` and so on.
 
 **Chatbots** — ChatGPT, Claude — take the Pipelex MCP instead, a connector for chatbots that this repository does not hold: add it in your chatbot's settings by its address, `https://mcp.pipelex.com/mcp`.
 
@@ -75,13 +75,13 @@ Other hosts, and the reference for developers, start at [Which server, for which
 
 ## Which server, for which host
 
-A host needs one of two things, not both: the Pipelex plugin on a coding agent, the Pipelex MCP on a chatbot. The table applies that rule host by host. [You don't need both](#you-dont-need-both) says what happens when the Pipelex MCP added in Claude reaches Claude Code without anyone choosing it.
+A host needs one of two things, not both: the Pipelex Code plugin on a coding agent, the Pipelex MCP on a chatbot. The table applies that rule host by host. [You don't need both](#you-dont-need-both) says what happens when the Pipelex MCP added in Claude reaches Claude Code without anyone choosing it.
 
 | Host | Tool | How to connect |
 |---|---|---|
-| Claude Code | Pipelex plugin | [Install the plugin](https://github.com/Pipelex/pipelex-plugins#quick-start) |
-| Codex | Pipelex plugin | [Install the plugin](https://github.com/Pipelex/pipelex-plugins#quick-start) |
-| Mistral Vibe | Pipelex plugin | [Install the plugin](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#mistral-vibe) |
+| Claude Code | Pipelex Code plugin | [Install the plugin](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#claude-code) |
+| Codex | Pipelex Code plugin | [Install the plugin](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#codex) |
+| Mistral Vibe | Pipelex Code plugin | [Install the plugin](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md#mistral-vibe) |
 | ChatGPT (web) | Pipelex MCP | A developer-mode app, created by the address above ([OpenAI's conditions](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt)) |
 | claude.ai (web + mobile) | Pipelex MCP | **Add custom connector**, by the address above |
 | Claude Desktop | Pipelex MCP | **Add custom connector**, by the address above |
@@ -138,7 +138,7 @@ The workshop reads `{ path }` items from disk before invoking the capability —
 
 ## Local workshop: start it
 
-The workshop is published on npm as [`@pipelex/code-mcp`](https://www.npmjs.com/package/@pipelex/code-mcp). You do not install it: a host spawns it on demand in your project with the command below, and on Claude Code and Codex the [Pipelex plugin](https://github.com/Pipelex/pipelex-plugins) does that for you, while on Mistral Vibe the `vibe mcp add` command of the plugin's install registers it. The `@latest` makes `npx` start the newest release rather than a copy it cached earlier. Run by hand, it prints nothing and waits for a host on its standard input.
+The workshop is published on npm as [`@pipelex/code-mcp`](https://www.npmjs.com/package/@pipelex/code-mcp). You do not install it: a host spawns it on demand in your project with the command below, and on Claude Code and Codex the [Pipelex Code plugin](https://github.com/Pipelex/pipelex-plugins/blob/main/docs/install.md) does that for you, while on Mistral Vibe the `vibe mcp add` command of the plugin's install registers it. The `@latest` makes `npx` start the newest release rather than a copy it cached earlier. Run by hand, it prints nothing and waits for a host on its standard input.
 
 ```bash
 npx -y @pipelex/code-mcp@latest
@@ -156,11 +156,11 @@ https://mcp.pipelex.com/mcp
 
 There is nothing to install and no key to paste: the host walks you through signing in with your Pipelex account, and your signed-in session authorizes every call the connector makes. If you have no Pipelex account yet, create one at [app.pipelex.com](https://app.pipelex.com) before you add the connector, since signing up there also sets up the organization every call works in. The connector is a separate product with its own tools, and this repository does not hold it.
 
-On a coding agent, prefer the workshop, which the Pipelex plugin brings — see [Which server, for which host](#which-server-for-which-host).
+On a coding agent, prefer the workshop, which the Pipelex Code plugin brings — see [Which server, for which host](#which-server-for-which-host).
 
 ## You don't need both
 
-A chat host takes the connector, and a coding agent takes the workshop through the Pipelex plugin; no host needs both. The two share no tool name, so a host that has both can tell them apart, and the workshop's instructions tell the model to use its `mthds_*` tools for all method work whenever the connector's `pipelex_*` tools are also present, and never to mix the two. The connector runs on your sign-in and the workshop on an API key, and the two can select different organizations: a method saved from the workshop is visible from the connector only when both select the same one.
+A chat host takes the connector, and a coding agent takes the workshop through the Pipelex Code plugin; no host needs both. The two share no tool name, so a host that has both can tell them apart, and the workshop's instructions tell the model to use its `mthds_*` tools for all method work whenever the connector's `pipelex_*` tools are also present, and never to mix the two. The connector runs on your sign-in and the workshop on an API key, and the two can select different organizations: a method saved from the workshop is visible from the connector only when both select the same one.
 
 The way to end up with both without choosing it: **the connector added in claude.ai syncs into Claude Code automatically.** A user signed into claude.ai with the connector enabled gets its tools in coding sessions beside the workshop's. That is harmless, but it doubles the tool list for no added capability, so you can turn the connector off for those sessions:
 
