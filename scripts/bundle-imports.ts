@@ -9,7 +9,7 @@ import { isBuiltin } from "node:module";
  * `node:sqlite` passed every gate: `sqlite` is not a module, and the shipped
  * file failed at load. An external import of the bundle must be a Node
  * built-in under the very name the bundle uses, or a package `package.json`
- * declares among its `dependencies` — the only packages an `npx @pipelex/mcp`
+ * declares among its `dependencies` — the only packages an `npx @pipelex/code-mcp`
  * install provides.
  */
 

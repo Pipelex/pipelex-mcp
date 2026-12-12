@@ -16,7 +16,7 @@ if (first === "login") {
   try {
     process.exitCode = await runLoginCommand(rest);
   } catch (err) {
-    writeStderr(`pipelex-mcp login failed: ${errorMessage(err)}`);
+    writeStderr(`pipelex-code-mcp login failed: ${errorMessage(err)}`);
     process.exitCode = 1;
   }
 } else {
@@ -35,7 +35,7 @@ async function serveStdio(): Promise<void> {
     try {
       await server.close();
     } catch (err) {
-      writeStderr(`pipelex-mcp failed to shut down after ${signal}: ${errorMessage(err)}`);
+      writeStderr(`pipelex-code-mcp failed to shut down after ${signal}: ${errorMessage(err)}`);
       process.exitCode = 1;
     }
   }
@@ -46,7 +46,7 @@ async function serveStdio(): Promise<void> {
   try {
     await server.connect(transport);
   } catch (err) {
-    writeStderr(`pipelex-mcp failed to start: ${errorMessage(err)}`);
+    writeStderr(`pipelex-code-mcp failed to start: ${errorMessage(err)}`);
     process.exitCode = 1;
   }
 }

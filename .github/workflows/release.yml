@@ -1,4 +1,4 @@
-# Publishes the workshop, @pipelex/mcp, to npm from `main`, from the
+# Publishes the workshop, @pipelex/code-mcp, to npm from `main`, from the
 # repository root, and tags the release `vX.Y.Z`. Its version is the root
 # `package.json` version, read through `.github/scripts/track-version.sh`.
 #
@@ -67,8 +67,8 @@
 # with a dispatch naming the same version (`-f version=X.Y.Z`). This is the
 # /release skill's "retry at the same version" rule.
 #
-# One-time external setup: register `@pipelex/mcp` as a trusted publisher on
-# npmjs.com (package settings) for `Pipelex/pipelex-mcp` with workflow filename
+# One-time external setup: register `@pipelex/code-mcp` as a trusted publisher on
+# npmjs.com (package settings) for `Pipelex/pipelex-code-mcp` with workflow filename
 # `release.yml` — the same OIDC pattern `pipelex-sdk` and `mthds-js` use, so no
 # long-lived npm secret exists anywhere. **The registration is bound to this
 # filename**: renaming or moving this workflow breaks publishing until the
@@ -290,7 +290,7 @@ jobs:
           fi
 
   publish:
-    name: Publish the workshop, @pipelex/mcp, to npm
+    name: Publish the workshop, @pipelex/code-mcp, to npm
     needs: [detect, guard]
     # Whether the version is already on npm gates the steps rather than the
     # job, so a release that reached the registry by another route still
@@ -320,7 +320,7 @@ jobs:
 
       # `npm publish` is run without `--tag`, so it writes the `latest`
       # dist-tag: publishing 0.14.0 after 0.15.0 has shipped would point every
-      # `npx @pipelex/mcp` at the older workshop. `detect` made this same
+      # `npx @pipelex/code-mcp` at the older workshop. `detect` made this same
       # comparison, but a job that succeeded is not re-run by "Re-run failed
       # jobs", so its verdict reaches a partial re-run as a cached output that
       # predates the newer release. This job asks for itself, before anything

@@ -54,7 +54,7 @@ afterEach(async () => {
 });
 
 async function makeHome(envFile?: string): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-login-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-login-"));
   tempDirs.push(dir);
   if (envFile !== undefined) await fs.writeFile(path.join(dir, ".env"), envFile);
   return dir;
@@ -234,7 +234,7 @@ describe("parseKeyLabel", () => {
     ["", "The key label is empty once trimmed: a label is 1 to 64 characters."],
     ["   ", "The key label is empty once trimmed: a label is 1 to 64 characters."],
     ["a".repeat(65), "The key label is longer than 64 characters: a label is 1 to 64 characters."],
-    // Characters outside the Basic Multilingual Plane count once, as the app counts them.
+    // Characters outside the Basic Multilingual Plane count once, as the Studio counts them.
     ["🔑".repeat(65), "The key label is longer than 64 characters: a label is 1 to 64 characters."],
     [
       "a\tb",
@@ -256,7 +256,7 @@ describe("parseKeyLabel", () => {
       "c1\u009b31m",
       "The key label holds a control character, such as a tab or a line break, which a key label cannot hold.",
     ],
-    // The platform trims a trailing NEL that the app keeps, so the key would carry another label.
+    // The platform trims a trailing NEL that the Studio keeps, so the key would carry another label.
     [
       "ci\u0085",
       "The key label holds a control character, such as a tab or a line break, which a key label cannot hold.",
@@ -283,8 +283,8 @@ describe("parseKeyLabel", () => {
     expect(parseKeyLabel(raw)).toEqual({ ok: true, label });
   });
 
-  it("takes exactly the labels the app takes, short of a control character or a key's prefix", () => {
-    // The app's rule, `cliKeyLabelSchema` in pipelex-app/src/lib/cli-login.ts.
+  it("takes exactly the labels the Studio takes, short of a control character or a key's prefix", () => {
+    // The Studio's rule, `cliKeyLabelSchema` in pipelex-studio/src/lib/cli-login.ts.
     const appSchema = z.string().trim().min(1).max(64);
     const samples = [
       "",
@@ -326,14 +326,14 @@ async function onPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>): P
 
 describe("the login's commands by platform", () => {
   it("spells npx as npx.cmd on Windows, in the paste command and the usage", () => {
-    expect(pasteCommand("win32")).toBe("npx.cmd -y @pipelex/mcp@latest login --paste");
-    expect(pasteCommand("linux")).toBe("npx -y @pipelex/mcp@latest login --paste");
-    expect(pasteCommand("darwin")).toBe("npx -y @pipelex/mcp@latest login --paste");
+    expect(pasteCommand("win32")).toBe("npx.cmd -y @pipelex/code-mcp@latest login --paste");
+    expect(pasteCommand("linux")).toBe("npx -y @pipelex/code-mcp@latest login --paste");
+    expect(pasteCommand("darwin")).toBe("npx -y @pipelex/code-mcp@latest login --paste");
     expect(loginUsage("win32").split("\n")[0]).toBe(
-      "Usage: npx.cmd -y @pipelex/mcp@latest login [--label <name> | --paste]",
+      "Usage: npx.cmd -y @pipelex/code-mcp@latest login [--label <name> | --paste]",
     );
     expect(loginUsage("linux").split("\n")[0]).toBe(
-      "Usage: npx -y @pipelex/mcp@latest login [--label <name> | --paste]",
+      "Usage: npx -y @pipelex/code-mcp@latest login [--label <name> | --paste]",
     );
   });
 
@@ -352,9 +352,9 @@ describe("the login's commands by platform", () => {
 
     expect(process.platform).toBe(realPlatform);
     expect(run.code).toBe(EXIT_SAVED);
-    expect(run.stdout).toContain("run `npx.cmd -y @pipelex/mcp@latest login --paste` instead");
+    expect(run.stdout).toContain("run `npx.cmd -y @pipelex/code-mcp@latest login --paste` instead");
     expect(run.stderr).toContain(
-      "press Ctrl-C and run `npx.cmd -y @pipelex/mcp@latest login --paste`.",
+      "press Ctrl-C and run `npx.cmd -y @pipelex/code-mcp@latest login --paste`.",
     );
     expect(help.stdout).toBe(loginUsage("win32"));
   });
@@ -485,10 +485,10 @@ describe("the browser login", () => {
 
     expect(timedOut.code).toBe(EXIT_NOT_SAVED);
     expect(timedOut.stderr).toContain(
-      `If you signed in and confirmed the key, the page may have created or replaced one that never reached this login: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
+      `If you signed in and confirmed the key, the page may have created or replaced one that never reached this login: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex Studio (${DEFAULT_APP_URL}).`,
     );
     expect(timedOut.stderr).toContain(
-      `Run \`${loginCommand()}\` again with the same \`--label\`, or create a key on the Developer page of the Pipelex app (${DEFAULT_APP_URL}) and run \`${pasteCommand()}\`.`,
+      `Run \`${loginCommand()}\` again with the same \`--label\`, or create a key on the Developer page of the Pipelex Studio (${DEFAULT_APP_URL}) and run \`${pasteCommand()}\`.`,
     );
 
     const refusedHome = await makeHome();
@@ -502,7 +502,7 @@ describe("the browser login", () => {
 
     expect(refused.code).toBe(EXIT_NOT_SAVED);
     expect(refused.stderr).toContain(
-      `The key this login received went unused: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
+      `The key this login received went unused: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex Studio (${DEFAULT_APP_URL}).`,
     );
     expect(refused.stderr).toContain(
       `then run \`${loginCommand()}\` again with the same \`--label\`.`,
@@ -605,7 +605,7 @@ describe("the browser login", () => {
     expect(run.stderr).toContain("No key arrived within 1 seconds. Nothing was saved.");
     // The page may have minted a key whose redirect never reached the listener.
     expect(run.stderr).toContain(
-      `If you signed in and confirmed the key, the page may have created one that never reached this login: it went unused, so revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
+      `If you signed in and confirmed the key, the page may have created one that never reached this login: it went unused, so revoke it on the Developer page of the Pipelex Studio (${DEFAULT_APP_URL}).`,
     );
     expect(run.stderr).toContain(`\`${pasteCommand()}\``);
     expect(await savedFile(home)).toBeUndefined();
@@ -651,7 +651,7 @@ describe("the browser login", () => {
     );
     // The page minted the key before the API refused it, so it sits unused in the organization.
     expect(run.stderr).toContain(
-      `The key this login received went unused: revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}).`,
+      `The key this login received went unused: revoke it on the Developer page of the Pipelex Studio (${DEFAULT_APP_URL}).`,
     );
     expect(run.stderr).toContain(
       `belongs to the hosted API, ${DEFAULT_API_URL}, used when PIPELEX_BASE_URL is not set`,
@@ -959,7 +959,7 @@ describe("the browser login", () => {
         `The key could not be saved in \`${path.join(home, ".env")}\`: permission denied. Nothing was saved.`,
       );
       expect(run.stderr).toContain(
-        `The key this login received went unused: revoke it on the Developer page of the Pipelex app (${DEFAULT_APP_URL}). Fix that file, then run \`${loginCommand()}\` again.`,
+        `The key this login received went unused: revoke it on the Developer page of the Pipelex Studio (${DEFAULT_APP_URL}). Fix that file, then run \`${loginCommand()}\` again.`,
       );
       expect(run.stdout).not.toContain("Logged in");
       expect(await savedFile(home)).toBeUndefined();
@@ -1033,7 +1033,7 @@ describe("the browser login", () => {
   });
 });
 
-describe("the app's origin", () => {
+describe("the Studio's origin", () => {
   it("is PIPELEX_APP_URL from the environment, else from the home .env, else the hosted app", async () => {
     expect(resolveAppOrigin({}, undefined)).toEqual({ ok: true, origin: DEFAULT_APP_URL });
     expect(resolveAppOrigin({ PIPELEX_APP_URL: "" }, {})).toEqual({
@@ -1077,7 +1077,7 @@ describe("the app's origin", () => {
     );
   });
 
-  it("sends the browser to the app the home .env names, and refuses a bad one before listening", async () => {
+  it("sends the browser to the Studio the home .env names, and refuses a bad one before listening", async () => {
     const home = await makeHome("PIPELEX_APP_URL=https://app-dev.pipelex.com\n");
     const browser = browserSending(KEY);
 
@@ -1389,7 +1389,7 @@ describe("the browser opener", () => {
 
   it("reports a missing opener as no browser, without crashing the login", async () => {
     const spawn = (_command: string, args: readonly string[], options: SpawnOptions) =>
-      nodeSpawn("pipelex-mcp-test-no-such-opener", args, options);
+      nodeSpawn("pipelex-code-mcp-test-no-such-opener", args, options);
 
     const opened = await platformBrowserOpener({ platform: "darwin", spawn })("https://x.test");
 

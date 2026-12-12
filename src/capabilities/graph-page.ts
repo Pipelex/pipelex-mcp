@@ -69,7 +69,7 @@ const CDN = "https://cdn.jsdelivr.net/npm";
  * version and both hashes against the installed package, and
  * `graph-page.e2e.ts` checks the hashes against the files jsDelivr serves.
  */
-export const GRAPH_VIEWER_VERSION = "0.27.0";
+export const GRAPH_VIEWER_VERSION = "0.69.0";
 
 /** The layout engine the standalone viewer expects as a global, at the version mthds-ui depends on. */
 export const ELKJS_VERSION = "0.11.1";
@@ -77,7 +77,7 @@ export const ELKJS_VERSION = "0.11.1";
 export const GRAPH_PAGE_ASSETS = {
   viewerStylesheet: {
     url: `${CDN}/@pipelex/mthds-ui@${GRAPH_VIEWER_VERSION}/dist/standalone/graph-viewer.css`,
-    integrity: "sha384-gslj/GPu4dd1j4bHBlsw9gyFQ5KBD2yWs2t73E8/tsUAaWkEEWUmQ63wrrAz+BPe",
+    integrity: "sha384-8HcfJaZ0n1IYdgWl2tw6xXzOShlz85jAEbOLHUOB4ztCTIOrpVo3alEywyUU6E8/",
   },
   elkScript: {
     url: `${CDN}/elkjs@${ELKJS_VERSION}/lib/elk.bundled.js`,
@@ -85,15 +85,27 @@ export const GRAPH_PAGE_ASSETS = {
   },
   viewerScript: {
     url: `${CDN}/@pipelex/mthds-ui@${GRAPH_VIEWER_VERSION}/dist/standalone/graph-viewer.js`,
-    integrity: "sha384-Ph9EyLtFeVH9JZxAqjGrGsbL9V5lHlOuxeTrlQgK0DDPkt/8M55DkTlR5Qb53lS6",
+    integrity: "sha384-HbVvIwV+Jm8E7VyQAW5ChK4YCmM4GRjI3BFTJJ0/vwbZqhoKstpxgQnJunVZ/UHT",
   },
 } as const satisfies Record<string, PinnedAsset>;
 
-/** The viewer's `pipelex-config` embed: the graph top to bottom, every controller shown. */
+/**
+ * The viewer's `pipelex-config` embed: the graph top to bottom, opening in the
+ * simple style, mthds-ui's drawing of what the method means in plain words,
+ * which a builder opening the page reads before the operator-level detail.
+ * `styleMenu: true` puts the Simple/Detailed switch on the viewer's toolbar, so
+ * the reader can turn to the detailed drawing and back. The page folds nothing
+ * itself (`foldMode: "expanded"`): the simple style folds the groups that reach
+ * no verdict, decision or file on its own. `showControllers` matters only to
+ * the detailed drawing, which it opens framed by the method's controller
+ * groups; the simple style draws its own frames whatever it says.
+ */
 const VIEWER_CONFIG = {
   direction: "TB",
   foldMode: "expanded",
+  graphStyle: "simple",
   showControllers: true,
+  styleMenu: true,
   theme: "system",
 } as const;
 
@@ -101,9 +113,11 @@ const VIEWER_CONFIG = {
  * The mark that makes a page this tool's own. It is a standard `generator`
  * meta element, so it says who wrote the file to anyone reading it, and it sits
  * at the top of the head, well inside {@link HEAD_BYTES}. It carries no
- * version: a page written by an older workshop is still this tool's to replace.
+ * version: a page written by an older release of this package is still this
+ * tool's to replace. It names the package, so a page the package wrote under its former
+ * name reads as foreign and is left alone.
  */
-export const GRAPH_PAGE_MARK = '<meta name="generator" content="@pipelex/mcp method-graph">';
+export const GRAPH_PAGE_MARK = '<meta name="generator" content="@pipelex/code-mcp method-graph">';
 
 /** Only the head of an existing file is read: a foreign file is never loaded whole just to be refused. */
 const HEAD_BYTES = 1024;
@@ -148,7 +162,7 @@ export function renderGraphPage(title: string, sources: readonly MthdsSource[]):
 <meta charset="utf-8">
 ${GRAPH_PAGE_MARK}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Written by mthds_validate, the Pipelex plugin's MCP server, from the .mthds files embedded below. Each validation of those files rewrites it, so an edit made here does not last. -->
+<!-- Written by mthds_validate, the Pipelex Code plugin's MCP server, from the .mthds files embedded below. Each validation of those files rewrites it, so an edit made here does not last. -->
 <title>${escapeHtml(title)}</title>
 ${stylesheetTag(GRAPH_PAGE_ASSETS.viewerStylesheet)}
 </head>

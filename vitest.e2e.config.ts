@@ -28,7 +28,7 @@ import { defineConfig } from "vitest/config";
 // `PIPELEX_E2E_API_KEY`, never on the key the developer saved in the home
 // `.env`, which the workshop reads whenever its host passes none
 // (`src/credentials.ts`). Every test sees an empty home of its own instead.
-const testHome = mkdtempSync(path.join(os.tmpdir(), "pipelex-mcp-e2e-home-"));
+const testHome = mkdtempSync(path.join(os.tmpdir(), "pipelex-code-mcp-e2e-home-"));
 process.on("exit", () => rmSync(testHome, { recursive: true, force: true }));
 
 export default defineConfig({

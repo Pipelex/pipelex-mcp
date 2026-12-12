@@ -465,7 +465,7 @@ describe("resolveMethodSource on files", () => {
       /^This deployment cannot read files from disk; submit the file contents instead\. /,
     );
     expect(error?.message).toContain("{ content, uri? }");
-    expect(error?.message).toContain("npx @pipelex/mcp");
+    expect(error?.message).toContain("npx @pipelex/code-mcp");
     expect(error?.retry).toBe("no");
   });
 

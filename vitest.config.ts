@@ -8,7 +8,7 @@ import { defineConfig } from "vitest/config";
 // none (`src/credentials.ts`), from `PIPELEX_HOME` or `~/.pipelex`. Every test
 // sees an empty home of its own instead, so none reads the developer's saved
 // key, above all the tests that build the server from the real environment.
-const testHome = mkdtempSync(path.join(os.tmpdir(), "pipelex-mcp-test-home-"));
+const testHome = mkdtempSync(path.join(os.tmpdir(), "pipelex-code-mcp-test-home-"));
 process.on("exit", () => rmSync(testHome, { recursive: true, force: true }));
 
 // The workspace's test gate (`test-gate`, in the meta-repo) lets only a few

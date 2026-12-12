@@ -81,7 +81,7 @@ const VALID_BUNDLE_URI = "smoke/quick_start.mthds";
  * actually survives the wire.
  */
 const INPUTS_BUNDLE = `domain      = "smoke_inputs"
-description = "pipelex-mcp smoke fixture with one declared input"
+description = "pipelex-code-mcp smoke fixture with one declared input"
 main_pipe   = "write_about_topic"
 
 [pipe.write_about_topic]
@@ -653,7 +653,7 @@ function errorMessage(err: unknown): string {
 async function main(): Promise<void> {
   const config = liveApiTarget();
 
-  write("pipelex-mcp smoke — the workshop stdio server against a live Pipelex API");
+  write("pipelex-code-mcp smoke — the workshop stdio server against a live Pipelex API");
   write(`  target:  ${config.baseUrl}`);
   write(`  key:     ${config.apiKey === undefined ? "NOT SET" : "set"}`);
   if (config.apiKey === undefined) {
@@ -692,7 +692,7 @@ async function main(): Promise<void> {
     env: childEnv,
     stderr: "inherit",
   });
-  const client = new Client({ name: "pipelex-mcp-smoke", version: "1" }, { capabilities: {} });
+  const client = new Client({ name: "pipelex-code-mcp-smoke", version: "1" }, { capabilities: {} });
 
   section("handshake");
   try {

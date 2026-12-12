@@ -96,7 +96,7 @@ async function draftTokenOf(
  * {@link FIXTURE_TREE_PATH}. The write arm writes the draft alone, and a draft
  * write replaces the whole tree, so the stored tree is exactly that one file
  * after a re-run. It omits `input_data`, which keeps the stored form inputs, so
- * any saved against the fixture from the webapp survive a re-seed, and it is a
+ * any saved against the fixture from the Studio survive a re-seed, and it is a
  * compare-and-swap on the token just read, so a concurrent edit is refused
  * rather than overwritten.
  */
@@ -142,7 +142,7 @@ async function main(): Promise<void> {
   // Before any write: the seed writes durable methods into whichever
   // organization the key acts for, so it confirms that organization first.
   const account = await requireLiveAccount();
-  write("pipelex-mcp — seeding the live e2e fixture methods");
+  write("pipelex-code-mcp — seeding the live e2e fixture methods");
   write(`  target:  ${config.baseUrl}`);
   write(`  account: ${account}`);
   write(`  names:   ${FIXTURE_METHOD_NAME}, ${CATALOG_WRITE_FIXTURE_NAME}`);

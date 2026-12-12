@@ -755,7 +755,7 @@ describe("saveMthdsMethod", () => {
       publish_state: "never_published",
     });
     expect(sentId).toBe("mt_one");
-    // The draft route keeps input_data on omission, so the form inputs a webapp
+    // The draft route keeps input_data on omission, so the form inputs a Studio
     // user saved survive; the name is the method's, renamed by its own call.
     expect(sent).not.toHaveProperty("input_data");
     expect(sent).not.toHaveProperty("name");
@@ -1390,7 +1390,7 @@ describe("saveMthdsMethod", () => {
     const client: CatalogWriteClient = {
       ...clientNotCalled,
       async writeDraft() {
-        return storedMethod({ name: "Renamed In Webapp", updated_at: "2026-09-21T09:00:00Z" });
+        return storedMethod({ name: "Renamed In Studio", updated_at: "2026-09-21T09:00:00Z" });
       },
       async renameMethod(_id, input) {
         renames.push(input.name);
@@ -1407,19 +1407,19 @@ describe("saveMthdsMethod", () => {
         contextFor(client, validationAnswering(validReport)),
       );
 
-    // The name read back out of the link would quietly undo the webapp's rename.
+    // The name read back out of the link would quietly undo the Studio's rename.
     const first = await save();
     expect(renames).toEqual([]);
     expect(first.structuredContent).toMatchObject({
       status: "ok",
       saved: "updated",
-      name: "Renamed In Webapp",
+      name: "Renamed In Studio",
     });
-    expect(first.summary).toContain("keeps its stored name **Renamed In Webapp**");
+    expect(first.summary).toContain("keeps its stored name **Renamed In Studio**");
     expect(first.summary).toContain("renamed elsewhere");
     expect(first.summary).toContain("renames the method back");
     const link = await readMethodLink(path.join(root, "methods/demo"));
-    expect(link.kind === "link" && link.link.name).toBe("Renamed In Webapp");
+    expect(link.kind === "link" && link.link.name).toBe("Renamed In Studio");
 
     // The link now records the stored name, so the same name is a rename meant.
     const second = await save();
@@ -2085,7 +2085,7 @@ describe("saveMthdsMethod", () => {
       params: { setting: "working_directory" },
     });
     expect(error.location).toBeUndefined();
-    expect(error.message).toContain("npx @pipelex/mcp");
+    expect(error.message).toContain("npx @pipelex/code-mcp");
   });
 
   it("keeps an upload failure's own verdict, with no create retry warning", async () => {

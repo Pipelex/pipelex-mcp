@@ -31,7 +31,7 @@ afterEach(async () => {
 });
 
 async function makeTempDir(): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-credentials-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-credentials-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -341,8 +341,8 @@ describe("the auth texture", () => {
     // A copy of the package cached before `login` existed ignores its
     // arguments and starts the stdio server, which waits silently: `@latest`
     // is what keeps the command from looking like a hung login.
-    expect(loginCommand("darwin")).toBe("npx -y @pipelex/mcp@latest login");
-    expect(loginCommand("linux")).toBe("npx -y @pipelex/mcp@latest login");
+    expect(loginCommand("darwin")).toBe("npx -y @pipelex/code-mcp@latest login");
+    expect(loginCommand("linux")).toBe("npx -y @pipelex/code-mcp@latest login");
 
     const unreadable = await makeTempDir();
     await fs.mkdir(path.join(unreadable, ".env"));
@@ -366,7 +366,7 @@ describe("the auth texture", () => {
 
   it("spells npx as npx.cmd on Windows, which Windows PowerShell 5.1 runs where it refuses npx.ps1", () => {
     expect(npxCommand("win32")).toBe("npx.cmd");
-    expect(loginCommand("win32")).toBe("npx.cmd -y @pipelex/mcp@latest login");
+    expect(loginCommand("win32")).toBe("npx.cmd -y @pipelex/code-mcp@latest login");
     for (const platform of ["darwin", "linux", "freebsd"] as const) {
       expect(npxCommand(platform), platform).toBe("npx");
     }
@@ -394,7 +394,7 @@ describe("the auth texture", () => {
     expect(process.platform).toBe(realPlatform);
     expect(notes).toHaveLength(5);
     for (const note of notes) {
-      expect(note).toContain("`npx.cmd -y @pipelex/mcp@latest login`");
+      expect(note).toContain("`npx.cmd -y @pipelex/code-mcp@latest login`");
     }
   });
 

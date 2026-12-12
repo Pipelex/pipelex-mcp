@@ -7,9 +7,9 @@ paths:
 
 # What the manifest declares
 
-**`package.json` is the package npm publishes as `@pipelex/mcp`, so its `dependencies` carry exactly what the bundle reaches at run time, and nothing else.** `tests/manifest.test.ts` holds the rules below that can be tested; the rest are judgment. The account of why is `docs/architecture.md` → "What the manifest declares".
+**`package.json` is the package npm publishes as `@pipelex/code-mcp`, so its `dependencies` carry exactly what the bundle reaches at run time, and nothing else.** `tests/manifest.test.ts` holds the rules below that can be tested; the rest are judgment. The account of why is `docs/architecture.md` → "What the manifest declares".
 
-- **Every `npx @pipelex/mcp` user downloads the whole `dependencies` closure.** It names only what the bundle leaves external — `@modelcontextprotocol/sdk`, `@pipelex/sdk`, `mthds` and `zod`.
+- **Every `npx @pipelex/code-mcp` user downloads the whole `dependencies` closure.** It names only what the bundle leaves external — `@modelcontextprotocol/sdk`, `@pipelex/sdk`, `mthds` and `zod`.
 - **tsup externalizes `dependencies` and `peerDependencies` and inlines everything else**, so a runtime import of an undeclared package still builds green, inlined without a word. When you add a package, decide whether the bundle should carry it or every install should download it.
 - **`@pipelex/mthds-ui` is a devDependency**: the capabilities import only the graph page's embed serializer, which tsup inlines.
 - **`@pipelex/mthds-form` is never declared.** It is a dependency of `@pipelex/mthds-ui` and is reached through `@pipelex/mthds-ui/form`; a direct entry installs a second copy whose React contexts split from the first.

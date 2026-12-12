@@ -1,18 +1,18 @@
 /**
- * `npx -y @pipelex/mcp@latest login`: get a Pipelex API key through the
+ * `npx -y @pipelex/code-mcp@latest login`: get a Pipelex API key through the
  * browser, or have one pasted, check it, and save it in the home `.env`, where
  * the workshop reads it whenever its host passes no key. A port of
  * `pipelex login` (`pipelex/cli/commands/login/command.py`), so either login
  * serves both: the workshop stays pure Node, since its users have no Python.
  *
- * The browser flow opens the app's `/auth/cli` page with the port of a
+ * The browser flow opens the Studio's `/auth/cli` page with the port of a
  * one-shot loopback listener (`loopback.ts`) and a fresh `state`; once the
  * signed-in user confirms it, the page mints a key and sends the browser back
  * to the listener with the key and the same `state`. `--label <name>` passes
  * the page a key label, and the page then replaces the user's key of that
  * label in the active organization rather than adding one, so repeated logins
  * under one label keep one live key. `--paste` takes a key created in
- * the app instead (`paste.ts`), for a machine whose browser cannot reach the
+ * the Studio instead (`paste.ts`), for a machine whose browser cannot reach the
  * listener. Either way the key must start with `plx_sk_`, is checked with
  * `GET /v1/me` against the base URL the workshop pairs with a saved key, and is
  * saved by `saveApiKeyToHomeEnv` (`../credentials.ts`): refused when the API
@@ -62,10 +62,10 @@ import type { HiddenInput } from "./paste.js";
 /** How long the browser flow waits for the key: long enough to create an account on the way. */
 export const LOGIN_TIMEOUT_MS = 300_000;
 
-/** The Pipelex app, when `PIPELEX_APP_URL` is not set. */
+/** The Pipelex Studio, when `PIPELEX_APP_URL` is not set. */
 export const DEFAULT_APP_URL = "https://app.pipelex.com";
 
-/** The app's page that mints a key for a command-line login. */
+/** The Studio's page that mints a key for a command-line login. */
 export const CLI_AUTH_PATH = "/auth/cli";
 
 /** The command for a machine whose browser cannot reach the listener, with the platform's `npx`. */
@@ -74,9 +74,9 @@ export function pasteCommand(platform: NodeJS.Platform = process.platform): stri
 }
 
 /**
- * The most a key label holds once trimmed: the app's `/auth/cli` takes the
+ * The most a key label holds once trimmed: the Studio's `/auth/cli` takes the
  * label as the platform's key routes and its own Developer page do,
- * `cliKeyLabelSchema` in `pipelex-app/src/lib/cli-login.ts`, counted in
+ * `cliKeyLabelSchema` in `pipelex-studio/src/lib/cli-login.ts`, counted in
  * Unicode code points, as zod and the platform's Python count it, so a
  * character outside the Basic Multilingual Plane counts once.
  */
@@ -104,15 +104,15 @@ export function loginUsage(platform: NodeJS.Platform = process.platform): string
     "                  stops working, or creates one when you hold none, so repeated logins",
     `                  keep one key. Trimmed, 1 to ${KEY_LABEL_MAX} characters, no control characters;`,
     "                  write --label=<name> for one that starts with -.",
-    "  --paste         Paste a key created in the Pipelex app instead, for a machine whose",
-    "                  browser cannot reach this one (over SSH, in a container).",
+    "  --paste         Paste a key created in the Pipelex Studio instead, for a machine",
+    "                  whose browser cannot reach this one (over SSH, in a container).",
     "  --help          Show this help.",
     "",
     "The key is checked against PIPELEX_BASE_URL, else the one saved in the same file, else",
     `${DEFAULT_API_URL}. A PIPELEX_BASE_URL set here that the file does not already give is`,
     "saved beside the key, so a host that does not pass this shell's environment sends the",
-    `key to the same API. PIPELEX_APP_URL names another Pipelex app, ${DEFAULT_APP_URL}`,
-    "by default.",
+    "key to the same API. PIPELEX_APP_URL names another deployment of the Pipelex Studio,",
+    `${DEFAULT_APP_URL} by default.`,
     "",
   ].join("\n");
 }
@@ -123,7 +123,7 @@ export interface DisplayEnv {
   WAYLAND_DISPLAY?: string;
 }
 
-/** The environment the login reads: the workshop's credentials, the app's origin, and the display. */
+/** The environment the login reads: the workshop's credentials, the Studio's origin, and the display. */
 export interface LoginEnv extends CredentialsEnv, DisplayEnv {
   PIPELEX_APP_URL?: string;
 }
@@ -216,14 +216,14 @@ export function parseLoginArgs(args: readonly string[]): LoginArgs {
     : { kind: "usage_error", message: label.message };
 }
 
-/** A key label as the login sends it, or why the app would refuse it. */
+/** A key label as the login sends it, or why the Studio would refuse it. */
 export type KeyLabelCheck = { ok: true; label: string } | { ok: false; message: string };
 
 /**
- * Hold a key label to the app's rule before the browser opens: trimmed as
+ * Hold a key label to the Studio's rule before the browser opens: trimmed as
  * JavaScript trims, then 1 to {@link KEY_LABEL_MAX} characters, since a link
- * whose label the app refuses mints nothing and only the page would say why.
- * Two refusals go further than the app and the platform, each for the reason
+ * whose label the Studio refuses mints nothing and only the page would say why.
+ * Two refusals go further than the Studio and the platform, each for the reason
  * stated beside it. No message quotes the label.
  */
 export function parseKeyLabel(raw: string): KeyLabelCheck {
@@ -240,8 +240,8 @@ export function parseKeyLabel(raw: string): KeyLabelCheck {
       message: `The key label is longer than ${KEY_LABEL_MAX} characters: a label is 1 to ${KEY_LABEL_MAX} characters.`,
     };
   }
-  // Stricter than the app: the platform trims U+0085, a control character
-  // the app's trim keeps, so a label ending in one would be stored as
+  // Stricter than the Studio: the platform trims U+0085, a control character
+  // the Studio's trim keeps, so a label ending in one would be stored as
   // another label than the one this login names, and the next login under
   // it could not find the key to replace it; and the terminal line naming
   // the label would hand any other, such as an escape, to the terminal.
@@ -252,9 +252,9 @@ export function parseKeyLabel(raw: string): KeyLabelCheck {
         "The key label holds a control character, such as a tab or a line break, which a key label cannot hold.",
     };
   }
-  // Stricter than the app: a pasted key is not a label, and as one it would
+  // Stricter than the Studio: a pasted key is not a label, and as one it would
   // travel in plain text in the printed link and the browser's history and
-  // stay on show in the app's key list.
+  // stay on show in the Studio's key list.
   if (label.startsWith(PIPELEX_API_KEY_PREFIX)) {
     return {
       ok: false,
@@ -401,11 +401,11 @@ async function browserKey(
     // listener, over SSH for instance.
     context.err(
       context.label === undefined
-        ? `If you signed in and confirmed the key, the page may have created one that never reached this login: it went unused, so revoke it on the Developer page of the Pipelex app (${appOrigin}).`
-        : `If you signed in and confirmed the key, the page may have created or replaced one that never reached this login: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${appOrigin}).`,
+        ? `If you signed in and confirmed the key, the page may have created one that never reached this login: it went unused, so revoke it on the Developer page of the Pipelex Studio (${appOrigin}).`
+        : `If you signed in and confirmed the key, the page may have created or replaced one that never reached this login: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex Studio (${appOrigin}).`,
     );
     context.err(
-      `${capitalized(runAgainClause(context, "browser"))}, or create a key on the Developer page of the Pipelex app (${appOrigin}) and run \`${pasteCommand()}\`.`,
+      `${capitalized(runAgainClause(context, "browser"))}, or create a key on the Developer page of the Pipelex Studio (${appOrigin}) and run \`${pasteCommand()}\`.`,
     );
     return { status: "none", exitCode: EXIT_NOT_SAVED };
   }
@@ -435,7 +435,7 @@ async function pasteKey(
   if (stdin.isTTY !== true) return notATerminal();
 
   context.out(
-    `Paste a Pipelex API key (${PIPELEX_API_KEY_PREFIX}…) created on the Developer page of the Pipelex app (${appOrigin}). It is not shown as you type.`,
+    `Paste a Pipelex API key (${PIPELEX_API_KEY_PREFIX}…) created on the Developer page of the Pipelex Studio (${appOrigin}). It is not shown as you type.`,
   );
   const line = await readHiddenLine(stdin, context.write, "Pipelex API key: ");
   switch (line.status) {
@@ -722,8 +722,8 @@ function capitalized(clause: string): string {
  */
 function unusedKeySentence(context: LoginContext, appOrigin: string): string {
   return context.label === undefined
-    ? `The key this login received went unused: revoke it on the Developer page of the Pipelex app (${appOrigin})`
-    : `The key this login received went unused: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex app (${appOrigin})`;
+    ? `The key this login received went unused: revoke it on the Developer page of the Pipelex Studio (${appOrigin})`
+    : `The key this login received went unused: the next login with the same \`--label\` replaces it, or revoke it on the Developer page of the Pipelex Studio (${appOrigin})`;
 }
 
 /** A save that failed after the key arrived, which the pre-flight could not foresee. */
@@ -744,7 +744,7 @@ function reportFailedSave(
 }
 
 /**
- * The app page that mints a key and sends it back to the listener on `port`
+ * The Studio page that mints a key and sends it back to the listener on `port`
  * with `state`, carrying the key `label` when the login names one, which the
  * page then replaces instead of adding a key.
  */
@@ -759,7 +759,7 @@ type AppOrigin =
   | { ok: false; message: (homeFile: string) => string };
 
 /**
- * The Pipelex app's origin: `PIPELEX_APP_URL` from the environment, else from
+ * The Pipelex Studio's origin: `PIPELEX_APP_URL` from the environment, else from
  * the home `.env`, where a developer sets it once beside a development base
  * URL, else {@link DEFAULT_APP_URL}. It must be `scheme://host[:port]`, http
  * or https, with no credentials, path, query or fragment; a trailing `/` is

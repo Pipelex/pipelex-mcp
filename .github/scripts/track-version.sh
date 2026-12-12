@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Print the version the workshop, @pipelex/mcp, carries at a commit: the
+# Print the version the workshop, @pipelex/code-mcp, carries at a commit: the
 # `version` of the root `package.json`, the manifest the package is published
 # from.
 #

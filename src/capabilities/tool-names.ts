@@ -5,7 +5,7 @@
  *
  * A sentence that names another tool takes the name from here rather than
  * spelling it, so a renamed tool cannot leave a text pointing at a name that
- * no longer exists. The Pipelex connector's `pipelex_*` tools are a separate
+ * no longer exists. The hosted Pipelex MCP's `pipelex_*` tools are a separate
  * product (L-260923-d3c264) and are never named by the core.
  *
  * Dependency-free: the workshop's bundle reaches it.

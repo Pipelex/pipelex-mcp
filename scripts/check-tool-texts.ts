@@ -62,7 +62,7 @@ interface ServerReading {
 
 async function readServer(server: ConnectableServer): Promise<ServerReading> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "pipelex-mcp-check-tool-texts", version: "0.0.0" });
+  const client = new Client({ name: "pipelex-code-mcp-check-tool-texts", version: "0.0.0" });
   await server.connect(serverTransport);
   await client.connect(clientTransport);
   try {

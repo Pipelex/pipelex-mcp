@@ -24,7 +24,10 @@ export type ListedTool = Awaited<ReturnType<Client["listTools"]>>["tools"][numbe
  */
 export async function connectClient(
   server: TestServer,
-  clientInfo: { name: string; version: string } = { name: "pipelex-mcp-test", version: "0.0.0" },
+  clientInfo: { name: string; version: string } = {
+    name: "pipelex-code-mcp-test",
+    version: "0.0.0",
+  },
 ) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client(clientInfo);

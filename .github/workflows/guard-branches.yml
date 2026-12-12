@@ -2,7 +2,7 @@
 # Catches wrong-target PRs early. This is convention enforcement, not security —
 # real protection comes from the branch-protection ruleset on main.
 #
-# pipelex-mcp promotes the workshop (@pipelex/mcp on npm) to main through a
+# pipelex-code-mcp promotes the workshop (@pipelex/code-mcp on npm) to main through a
 # release/vX.Y.Z branch. The version bump and the changelog then land in one
 # reviewable PR, and the version/changelog CI checks have a branch name to
 # validate against (see version-check.yml and changelog-check.yml). The merge

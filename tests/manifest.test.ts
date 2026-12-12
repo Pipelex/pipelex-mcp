@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 /**
  * What the one manifest promises npm, which no build and no other test can
- * see: `package.json` is the package published as `@pipelex/mcp`, so its
- * `dependencies` are what every `npx @pipelex/mcp` user downloads, and its
+ * see: `package.json` is the package published as `@pipelex/code-mcp`, so its
+ * `dependencies` are what every `npx @pipelex/code-mcp` user downloads, and its
  * `files` are the tarball. `.claude/rules/manifests.md` states the rules that
  * are judgment rather than testable.
  */
@@ -34,19 +34,19 @@ const manifest = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"
 
 describe("the manifest", () => {
   it("is the package npm publishes, from the repository root", () => {
-    expect(manifest.name).toBe("@pipelex/mcp");
+    expect(manifest.name).toBe("@pipelex/code-mcp");
     expect(manifest.private).toBeUndefined();
     expect(manifest.workspaces).toBeUndefined();
     // Written in the form npm normalizes it to, so `npm publish` has nothing
     // to rewrite and warns about nothing, and `npm pkg fix` leaves it alone.
     expect(manifest.repository).toEqual({
       type: "git",
-      url: "git+https://github.com/Pipelex/pipelex-mcp.git",
+      url: "git+https://github.com/Pipelex/pipelex-code-mcp.git",
     });
   });
 
   it("ships the workshop's executable, and nothing else of the tree", () => {
-    expect(manifest.bin).toEqual({ "pipelex-mcp": "dist/main.js" });
+    expect(manifest.bin).toEqual({ "pipelex-code-mcp": "dist/main.js" });
     expect(manifest.files).toEqual(["dist", "README.md", "LICENSE"]);
   });
 

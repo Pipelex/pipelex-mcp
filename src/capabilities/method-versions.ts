@@ -60,7 +60,7 @@ import { WORKSHOP_TOOL_NAMES } from "./tool-names.js";
  * carries `method_version` on a platform that resolves selectors, so a run
  * always says which it ran.
  *
- * This mirrors the webapp's `src/lib/method-versions-support.ts`, without its
+ * This mirrors the Studio's `src/lib/method-versions-support.ts`, without its
  * server-instance concerns: one workshop process serves one user. It can reach
  * more than one platform, though, since the workshop resolves its base URL on
  * every tool call (`src/credentials.ts`), so its memory keeps each base URL's

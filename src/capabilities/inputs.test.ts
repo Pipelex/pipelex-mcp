@@ -637,7 +637,7 @@ describe("buildMthdsInputs path submissions", () => {
       location: { field: "files[0].path" },
     });
     expect(result.summary).toContain("This deployment cannot read files from disk");
-    expect(result.summary).toContain("npx @pipelex/mcp");
+    expect(result.summary).toContain("npx @pipelex/code-mcp");
   });
 });
 

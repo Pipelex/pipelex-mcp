@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Decide whether a commit is a release of the workshop, @pipelex/mcp: whether
+# Decide whether a commit is a release of the workshop, @pipelex/code-mcp: whether
 # it brings a version its first parent did not carry.
 #
 # Both routes to the registry ask this script, so what counts as a release

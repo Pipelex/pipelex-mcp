@@ -1342,7 +1342,7 @@ describe("validateMthds path submissions", () => {
       params: { argument: "files[0].path", reason: "not_readable_here" },
       location: { field: "files[0].path" },
     });
-    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/mcp");
+    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/code-mcp");
   });
 
   it("surfaces the hosted rejection message and its remedy into the content stream", async () => {
@@ -1360,7 +1360,7 @@ describe("validateMthds path submissions", () => {
     expect(text).toContain("## An argument was refused before sending");
     expect(text).toContain("field 'files[0].path'");
     expect(text).toContain("This deployment cannot read files from disk");
-    expect(text).toContain("npx @pipelex/mcp");
+    expect(text).toContain("npx @pipelex/code-mcp");
     expect(text).toContain("`client.argument_invalid`");
   });
 

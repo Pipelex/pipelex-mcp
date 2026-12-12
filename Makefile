@@ -8,14 +8,14 @@ MTHDS_UI_DIR := ../mthds-ui
 PIPELEX_SDK_DIR := ../pipelex-sdk/js
 
 define HELP
-Manage pipelex-mcp located in $(CURDIR): the workshop, the local MCP server
-published to npm as @pipelex/mcp from this directory.
+Manage pipelex-code-mcp located in $(CURDIR): the workshop, the local MCP server
+published to npm as @pipelex/code-mcp from this directory.
 Usage:
 
 make install        - Install dependencies
 make dev-local      - Start the local stdio server from TypeScript
 make inspect-local  - Open MCP Inspector against the local stdio server
-make publish        - Publish the workshop, @pipelex/mcp, to npm (from a clean main; break-glass)
+make publish        - Publish the workshop, @pipelex/code-mcp, to npm (from a clean main; break-glass)
 
 make lint           - Run ESLint
 make format         - Format source files with Prettier
@@ -366,7 +366,7 @@ te: test-e2e
 # npm updates an entry in the block it already sits in, so a bump keeps
 # @pipelex/sdk in `dependencies` and @pipelex/mthds-ui in `devDependencies`: the
 # capabilities import only its `./static-graph` embed serializer, which tsup
-# inlines into the bundle. What reaches every `npx @pipelex/mcp` install is
+# inlines into the bundle. What reaches every `npx @pipelex/code-mcp` install is
 # `dependencies` alone, so read the diff of package.json before committing a bump.
 
 use-local: use-local-ui use-local-sdk
@@ -374,7 +374,7 @@ use-local: use-local-ui use-local-sdk
 use-npm: use-npm-ui use-npm-sdk
 
 use-local-ui:
-	@if [ ! -d $(MTHDS_UI_DIR) ]; then echo "ERROR: $(MTHDS_UI_DIR) not found. Clone it next to pipelex-mcp."; exit 1; fi
+	@if [ ! -d $(MTHDS_UI_DIR) ]; then echo "ERROR: $(MTHDS_UI_DIR) not found. Clone it next to pipelex-code-mcp."; exit 1; fi
 	cd $(MTHDS_UI_DIR) && npm install && npm run build
 	npm install @pipelex/mthds-ui@file:$(abspath $(MTHDS_UI_DIR))
 	@echo "Switched to local mthds-ui (file link). Run 'make use-npm-ui' to switch back."
@@ -386,7 +386,7 @@ use-npm-ui:
 	echo "Switched to npm @pipelex/mthds-ui@$$VERSION. Review the diff, then commit package.json + package-lock.json."
 
 use-local-sdk:
-	@if [ ! -d $(PIPELEX_SDK_DIR) ]; then echo "ERROR: $(PIPELEX_SDK_DIR) not found. Clone Pipelex/pipelex-sdk next to pipelex-mcp."; exit 1; fi
+	@if [ ! -d $(PIPELEX_SDK_DIR) ]; then echo "ERROR: $(PIPELEX_SDK_DIR) not found. Clone Pipelex/pipelex-sdk next to pipelex-code-mcp."; exit 1; fi
 	cd $(PIPELEX_SDK_DIR) && npm install && npm run build
 	npm install @pipelex/sdk@file:$(abspath $(PIPELEX_SDK_DIR))
 	@echo "Switched to local @pipelex/sdk from $(PIPELEX_SDK_DIR) (file link). Run 'make use-npm-sdk' to switch back."

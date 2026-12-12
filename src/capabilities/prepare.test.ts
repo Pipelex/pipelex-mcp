@@ -727,7 +727,7 @@ describe("prepareMthdsInputs — request shape and transport", () => {
       params: { argument: "files[0].path", reason: "not_readable_here" },
       location: { field: "files[0].path" },
     });
-    expect(result.summary).toContain("npx @pipelex/mcp");
+    expect(result.summary).toContain("npx @pipelex/code-mcp");
   });
 
   it("reads { path } items through the resolver and sends them as one tree", async () => {

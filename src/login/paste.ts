@@ -1,6 +1,6 @@
 /**
  * The hidden prompt of `login --paste`: one line read from a terminal without
- * echoing it, for a key created in the Pipelex app on a machine whose browser
+ * echoing it, for a key created in the Pipelex Studio on a machine whose browser
  * cannot reach the login's listener.
  *
  * It reads standard input in raw mode, so it handles the keys itself: Enter

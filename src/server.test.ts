@@ -662,7 +662,7 @@ describe("the workshop's contexts and dispatch", () => {
       transport.stderr?.on("data", (chunk) => {
         stderrText += chunk.toString();
       });
-      const client = new Client({ name: "pipelex-mcp-stdio-test", version: "0.0.0" });
+      const client = new Client({ name: "pipelex-code-mcp-stdio-test", version: "0.0.0" });
 
       try {
         await client.connect(transport);
