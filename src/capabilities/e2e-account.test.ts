@@ -86,7 +86,7 @@ describe("checkLiveAccount", () => {
       `- PIPELEX_E2E_API_KEY: GET /v1/me states the organization QA Lab (dev) (${OTHER_ORG_ID}), where PIPELEX_E2E_API_KEY_EXPECTED_ORG_ID expects "${ORG_ID}"`,
     );
     expect(message).toContain("The registry's owner restores the account");
-    expect(message).toContain("test-account run pipelex-mcp -- make <target>");
+    expect(message).toContain("test-account run pipelex-code-mcp -- make <target>");
   });
 
   it("stops on another role", async () => {
@@ -205,7 +205,7 @@ describe("checkLiveAccount", () => {
       "PIPELEX_E2E_API_KEY_EXPECTED_ORG_ID, PIPELEX_E2E_API_KEY_EXPECTED_ROLE and PIPELEX_E2E_API_KEY_EXPECTED_EMAIL are not set",
     );
     expect(message).toContain("no request was sent");
-    expect(message).toContain("`test-account run pipelex-mcp -- make <target>`");
+    expect(message).toContain("`test-account run pipelex-code-mcp -- make <target>`");
   });
 
   it.each([

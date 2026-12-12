@@ -143,7 +143,7 @@ agent-test:
 # The key belongs to a registered test account, and comes with what the
 # registry of test accounts expects of it: PIPELEX_E2E_API_KEY_EXPECTED_ORG_ID,
 # _EXPECTED_ROLE and _EXPECTED_EMAIL. On a laptop the workspace's
-# `test-account run pipelex-mcp -- make <target>` hands over all of them; a CI
+# `test-account run pipelex-code-mcp -- make <target>` hands over all of them; a CI
 # job sets them from the registry. Before the first live call, each live entry
 # point asks `/v1/me` who the key is and stops on any difference
 # (`src/capabilities/e2e-account.ts`); this preflight refuses a run with no key
@@ -168,7 +168,7 @@ agent-test:
 LIVE_TARGETS = smoke test-e2e test-e2e-run seed-e2e-fixture live-preflight
 LIVE_DEFAULT_BASE_URL = https://api-dev.pipelex.com
 LIVE_EXPECTATIONS = PIPELEX_E2E_API_KEY_EXPECTED_ORG_ID PIPELEX_E2E_API_KEY_EXPECTED_ROLE PIPELEX_E2E_API_KEY_EXPECTED_EMAIL
-LIVE_RUN_COMMAND = test-account run pipelex-mcp -- make $(firstword $(filter smoke test-e2e test-e2e-run seed-e2e-fixture test-all,$(MAKECMDGOALS)) <target>)
+LIVE_RUN_COMMAND = test-account run pipelex-code-mcp -- make $(firstword $(filter smoke test-e2e test-e2e-run seed-e2e-fixture test-all,$(MAKECMDGOALS)) <target>)
 
 # The environment's own values, read while parsing, before the target-specific
 # assignments below exist. (A command-line value lands here too, harmlessly:
