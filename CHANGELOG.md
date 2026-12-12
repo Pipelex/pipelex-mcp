@@ -2,7 +2,7 @@
 
 This is the changelog of the workshop, `@pipelex/code-mcp` on npm (`@pipelex/mcp` up to 0.30.0): the MCP server the Pipelex Code plugin runs.
 
-## [Unreleased]
+## [0.31.0] - 2026-12-12
 
 ### Changed
 

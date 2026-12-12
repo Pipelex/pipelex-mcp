@@ -1,6 +1,6 @@
 {
   "name": "@pipelex/code-mcp",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "description": "The MCP server inside the Pipelex Code plugin: validate, prepare and run AI methods on Pipelex from a coding agent.",
   "keywords": [
     "mcp",
