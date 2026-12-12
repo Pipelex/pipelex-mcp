@@ -2,6 +2,12 @@
 
 This is the changelog of the workshop, `@pipelex/code-mcp` on npm (`@pipelex/mcp` up to 0.30.0): the MCP server the Pipelex Code plugin runs.
 
+## [Unreleased]
+
+### Changed
+
+- **The README and the host guide install the Pipelex Code plugin, whose server key is `pipelex-code`**: the get-started installs `pipelex-code@pipelex-plugins` on Claude Code and Codex, links `pipelex-code-vibe/` as `pipelex-code` on Mistral Vibe, registers the tools there with `vibe mcp add pipelex-code … @pipelex/code-mcp@latest`, names the Vibe skills `/pipelex-code:<skill>` and logs in with `npx -y @pipelex/code-mcp@latest login`, and the host table below it calls the coding plugin the Pipelex Code plugin. The host registration guide's snippets for Claude Code, Codex, Cursor, Claude Desktop and Mistral Vibe register the workshop under `pipelex-code`, the key the plugin uses, because `pipelex` is the hosted Pipelex MCP's key; a `pipelex` Vibe entry an earlier install or an earlier version of the guide wrote is removed with `vibe mcp remove pipelex`.
+
 ## [0.31.0] - 2026-12-12
 
 ### Changed
