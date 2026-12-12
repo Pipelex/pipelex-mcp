@@ -75,7 +75,7 @@ describe("the live targets' preflight", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-make-live-"));
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-make-live-"));
   });
 
   afterEach(async () => {

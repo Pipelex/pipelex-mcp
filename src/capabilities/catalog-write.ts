@@ -715,7 +715,7 @@ export async function saveMthdsMethod(
       context,
       noWorkingDirectory(
         "This deployment has no working directory to read a method's folder from, so the method was not saved.",
-        "Use the local workshop server (npx @pipelex/mcp), which reads method_dir under the directory the host started it in.",
+        "Use the local workshop server (npx @pipelex/code-mcp), which reads method_dir under the directory the host started it in.",
       ),
     );
   }
@@ -1705,7 +1705,7 @@ async function withStagedTree<T>(
   files: readonly SavedMethodFile[],
   work: (staged: string) => Promise<T>,
 ): Promise<T> {
-  const staging = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-pull-"));
+  const staging = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-pull-"));
   try {
     const destination = path.join(staging, "tree");
     await client.writeMethodTree(files, { destination });
@@ -1820,7 +1820,7 @@ async function writtenResult(
       context,
       noWorkingDirectory(
         "This deployment has no working directory to write into, so the method was not written.",
-        "Use the local workshop server (npx @pipelex/mcp), which writes under the directory the host started it in.",
+        "Use the local workshop server (npx @pipelex/code-mcp), which writes under the directory the host started it in.",
       ),
     );
   }

@@ -136,7 +136,7 @@ function asSaved(result: { structuredContent: unknown }): SaveMethodSuccess {
 beforeAll(async () => {
   fixtureId = await catalogWriteFixtureMethodId();
 
-  workRoot = await makeTempDir("pipelex-mcp-catalog-write-");
+  workRoot = await makeTempDir("pipelex-code-mcp-catalog-write-");
   context = contextsFor(workRoot);
   await writeFile(join(workRoot, CATALOG_WRITE_BUNDLE_FILE), CATALOG_WRITE_BUNDLE, "utf8");
 
@@ -178,7 +178,7 @@ describe("mthds_save_method (live)", () => {
   // that no OTHER test can reach the create arm. Naming `method_id` keeps this
   // an update, so an unlinked root is safe here and only here.
   it("saves the bundle to the catalog and links the directory", async () => {
-    const freshRoot = await makeTempDir("pipelex-mcp-catalog-write-fresh-");
+    const freshRoot = await makeTempDir("pipelex-code-mcp-catalog-write-fresh-");
     const freshContext = contextsFor(freshRoot);
     await writeFile(join(freshRoot, CATALOG_WRITE_BUNDLE_FILE), CATALOG_WRITE_BUNDLE, "utf8");
 
@@ -290,7 +290,7 @@ describe("mthds_save_method (live)", () => {
    * only until the next run's `beforeAll` saves the bundle again.
    */
   it("saves an invalid bundle as the draft, with its verdict", async () => {
-    const brokenRoot = await makeTempDir("pipelex-mcp-catalog-write-broken-");
+    const brokenRoot = await makeTempDir("pipelex-code-mcp-catalog-write-broken-");
     const brokenContext = contextsFor(brokenRoot);
     await writeFile(join(brokenRoot, "broken.mthds"), INVALID_BUNDLE, "utf8");
     await mkdir(join(brokenRoot, ".pipelex"));
@@ -381,7 +381,7 @@ describe("mthds_get_method (live)", () => {
   it("brings the saved method's files to disk, and the bytes are the ones saved", async () => {
     const methodId = await catalogWriteFixtureMethodId();
 
-    const pullRoot = await makeTempDir("pipelex-mcp-catalog-pull-");
+    const pullRoot = await makeTempDir("pipelex-code-mcp-catalog-pull-");
     const pullContext = contextsFor(pullRoot);
 
     const result = await getMthdsMethod({ method_id: methodId, output_dir: "." }, pullContext);
@@ -409,7 +409,7 @@ describe("mthds_get_method (live)", () => {
 
   it("returns the source inline when no output_dir is given", async () => {
     const methodId = await catalogWriteFixtureMethodId();
-    const inlineRoot = await makeTempDir("pipelex-mcp-catalog-inline-");
+    const inlineRoot = await makeTempDir("pipelex-code-mcp-catalog-inline-");
 
     const result = await getMthdsMethod({ method_id: methodId }, contextsFor(inlineRoot));
 
@@ -441,7 +441,7 @@ describe("mthds_get_method (live)", () => {
 
     const result = await getMthdsMethod(
       { method_id: `${methodId}@${version}` },
-      contextsFor(await makeTempDir("pipelex-mcp-catalog-version-")),
+      contextsFor(await makeTempDir("pipelex-code-mcp-catalog-version-")),
     );
 
     const sc = result.structuredContent as GetMethodSuccess;
@@ -467,7 +467,7 @@ describe("a method tree (live)", () => {
    * the draft back in `finally`.
    */
   it("saves a tree holding a file that is not a bundle, and pulls it back byte for byte", async () => {
-    const treeRoot = await makeTempDir("pipelex-mcp-catalog-tree-");
+    const treeRoot = await makeTempDir("pipelex-code-mcp-catalog-tree-");
     const sample = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0x10, 0x80, 0x0a]);
     await writeFile(join(treeRoot, CATALOG_WRITE_BUNDLE_FILE), CATALOG_WRITE_BUNDLE, "utf8");
     await mkdir(join(treeRoot, "data"));
@@ -484,7 +484,7 @@ describe("a method tree (live)", () => {
       expect(saved.files_sent).toEqual([join("data", "sample.bin"), CATALOG_WRITE_BUNDLE_FILE]);
       expect(saved.publish_state).toBe("draft_ahead");
 
-      const pullRoot = await makeTempDir("pipelex-mcp-catalog-tree-pull-");
+      const pullRoot = await makeTempDir("pipelex-code-mcp-catalog-tree-pull-");
       const pulled = await getMthdsMethod(
         { method_id: fixtureId, output_dir: "." },
         contextsFor(pullRoot),

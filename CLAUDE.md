@@ -6,13 +6,13 @@ Workspace-level guidance lives in `../CLAUDE.md`.
 
 ## What this repo is
 
-`pipelex-mcp` is **the workshop**, the MCP server that connects coding agents to Pipelex methods: one package at the repository root, published to npm as `@pipelex/mcp`.
+`pipelex-code-mcp` is **the workshop**, the MCP server that connects coding agents to Pipelex methods: one package at the repository root, published to npm as `@pipelex/code-mcp`.
 
-- **The workshop** is the local stdio server the Pipelex plugin runs for coding agents (Claude Code, Codex, Cursor), server name `pipelex-plugin`. Its method-taking tools take a folder, files, an address or an id. It registers `mthds_list_methods`, `mthds_list_files`, `mthds_models`, `mthds_validate`, `mthds_inputs_template`, `mthds_codegen`, `mthds_prepare_inputs`, `mthds_run`, `mthds_run_status`, `mthds_run_results`, `mthds_show_images`, `mthds_download_artifacts`, `mthds_save_method`, `mthds_get_method` and `mthds_publish_method`. It registers no views.
+- **The workshop** is the local stdio server the Pipelex Code plugin runs for coding agents (Claude Code, Codex, Cursor), server name `pipelex-plugin`. Its method-taking tools take a folder, files, an address or an id. It registers `mthds_list_methods`, `mthds_list_files`, `mthds_models`, `mthds_validate`, `mthds_inputs_template`, `mthds_codegen`, `mthds_prepare_inputs`, `mthds_run`, `mthds_run_status`, `mthds_run_results`, `mthds_show_images`, `mthds_download_artifacts`, `mthds_save_method`, `mthds_get_method` and `mthds_publish_method`. It registers no views.
 - **`src/`** holds the server: its entry point, tool table and file resolver at the top, the capability core under `src/capabilities/`, the tool-definition shape and the shell-test helpers. tsup bundles it into `dist/main.js`, the one file the tarball ships besides the README and the licence.
 - **The root** holds the manifest, the Makefile, lint, format and test configuration, `scripts/` and the repository-level `tests/`.
 
-The hosted Pipelex connector for chat hosts (`https://mcp.pipelex.com/mcp`, tools `pipelex_*`) is a separate product that this repository does not hold. The workshop's instructions name its tools only to keep a model from mixing the two.
+The hosted Pipelex MCP for chat hosts (`https://mcp.pipelex.com/mcp`, tools `pipelex_*`) is a separate product that this repository does not hold. The workshop's instructions name its tools only to keep a model from mixing the two.
 
 It is a thin front-end over the Pipelex API — it validates nothing itself — reached through the published `@pipelex/sdk`. **`SPEC.md` is the source of truth for the contract**: read it, and update it when behavior changes.
 

@@ -121,7 +121,7 @@ describe("mthds_list_methods (live)", () => {
 
   it("treats a query that matches nothing as an empty page, not an error", async () => {
     const result = await listMthdsMethods(
-      { query: "no-method-answers-to-this-name-pipelex-mcp-e2e" },
+      { query: "no-method-answers-to-this-name-pipelex-code-mcp-e2e" },
       context,
     );
 

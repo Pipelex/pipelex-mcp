@@ -316,7 +316,7 @@ describe("downloadMthdsArtifacts", () => {
       retry: "no",
       params: { setting: "working_directory" },
     });
-    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/mcp");
+    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/code-mcp");
   });
 
   it("reports a running run as a produced verdict with the retry hint, creating nothing", async () => {

@@ -1,4 +1,4 @@
-This is the Pipelex workshop, the local stdio MCP server published to npm as `@pipelex/mcp`. `CLAUDE.md` is the map of the repository, and `SPEC.md` is the contract.
+This is the Pipelex workshop, the Pipelex Code plugin's local stdio MCP server, published to npm as `@pipelex/code-mcp`. `CLAUDE.md` is the map of the repository, and `SPEC.md` is the contract.
 
 In this public repository an agent does not run the whole test suite locally. Before every push, run `make check` (lint, format, the text budgets, the build, typecheck); while writing or debugging, run only the tests you are iterating on, `npx vitest run <file>` or `npx vitest run -t "<name>"`. Then push, open the pull request as a draft, and let the CI run GitHub starts on it (`quality-checks.yml`, which runs `make all`) validate the change: its green run is the validation for the landing, and for a release too. When someone asks for a whole local run, `make agent-test` is the quiet form of `make test`.
 

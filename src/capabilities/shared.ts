@@ -331,7 +331,7 @@ async function resolveFolderTree(
           "method_dir",
           "not_readable_here",
           "This deployment cannot read a folder from disk; submit the method's files instead.",
-          "Resubmit the method's .mthds files inline as files [{ content, uri? }], or use the local workshop server (npx @pipelex/mcp), which reads method_dir.",
+          "Resubmit the method's .mthds files inline as files [{ content, uri? }], or use the local workshop server (npx @pipelex/code-mcp), which reads method_dir.",
         ),
       ],
     };
@@ -604,7 +604,7 @@ async function resolveFilesTree(
         reason: "not_readable_here",
         message: "This deployment cannot read files from disk; submit the file contents instead.",
         remedy:
-          "Resubmit this item as { content, uri? } with the file contents inline, or use the local workshop server (npx @pipelex/mcp), which resolves paths.",
+          "Resubmit this item as { content, uri? } with the file contents inline, or use the local workshop server (npx @pipelex/code-mcp), which resolves paths.",
       });
       continue;
     }
@@ -1141,7 +1141,7 @@ export async function resolveInputsSource(
       reason: "not_readable_here",
       message: "This deployment cannot read files from disk; pass the inputs inline.",
       remedy:
-        "Pass the inputs inline as inputs, or use the local workshop server (npx @pipelex/mcp), which reads inputs_path.",
+        "Pass the inputs inline as inputs, or use the local workshop server (npx @pipelex/code-mcp), which reads inputs_path.",
     });
   }
 

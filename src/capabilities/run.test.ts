@@ -3275,7 +3275,7 @@ describe("startMthdsRun path submissions", () => {
       domain: "input",
       location: { field: "files[0].path" },
     });
-    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/mcp");
+    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/code-mcp");
     const problem = result.structuredContent.problem;
     if (problem === undefined) throw new Error("the refusal carried no problem");
     expect(result.summary).toBe(problemSummary(problem));

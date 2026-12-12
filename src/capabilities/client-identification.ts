@@ -22,7 +22,12 @@
 import { SDK_VERSION } from "@pipelex/sdk";
 import type { AppInfo } from "@pipelex/sdk";
 
-/** This server's product token name, from the client-identification token registry. */
+/**
+ * This server's product token name, from the client-identification token registry.
+ * It stays `pipelex-mcp` although the package is `@pipelex/code-mcp`: the
+ * platform maps this one token to its `mcp` surface, so renaming it would split
+ * the analytics series and need a new registry entry.
+ */
 export const MCP_TOKEN_NAME = "pipelex-mcp";
 
 /** The ceiling the spec puts on the whole header value. */

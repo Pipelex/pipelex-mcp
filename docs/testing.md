@@ -1,6 +1,6 @@
 # Testing
 
-This page is how `pipelex-mcp` is tested: the hermetic suite every change runs, the live suite and smoke test that catch what the hermetic suite cannot, the fixtures those need, and the conventions a new test follows. [`development.md`](development.md) has the commands in brief; this is the account behind them.
+This page is how `pipelex-code-mcp` is tested: the hermetic suite every change runs, the live suite and smoke test that catch what the hermetic suite cannot, the fixtures those need, and the conventions a new test follows. [`development.md`](development.md) has the commands in brief; this is the account behind them.
 
 ## The hermetic suite and the live suite
 

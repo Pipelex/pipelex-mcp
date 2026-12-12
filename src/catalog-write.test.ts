@@ -2085,7 +2085,7 @@ describe("saveMthdsMethod", () => {
       params: { setting: "working_directory" },
     });
     expect(error.location).toBeUndefined();
-    expect(error.message).toContain("npx @pipelex/mcp");
+    expect(error.message).toContain("npx @pipelex/code-mcp");
   });
 
   it("keeps an upload failure's own verdict, with no create retry warning", async () => {

@@ -1,7 +1,7 @@
 {
-  "name": "@pipelex/mcp",
+  "name": "@pipelex/code-mcp",
   "version": "0.30.0",
-  "description": "The MCP server inside the Pipelex plugin: validate, prepare and run AI methods on Pipelex from a coding agent.",
+  "description": "The MCP server inside the Pipelex Code plugin: validate, prepare and run AI methods on Pipelex from a coding agent.",
   "keywords": [
     "mcp",
     "mcp-server",
@@ -18,11 +18,11 @@
   "license": "Elastic-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Pipelex/pipelex-mcp.git"
+    "url": "git+https://github.com/Pipelex/pipelex-code-mcp.git"
   },
   "type": "module",
   "bin": {
-    "pipelex-mcp": "dist/main.js"
+    "pipelex-code-mcp": "dist/main.js"
   },
   "files": [
     "dist",

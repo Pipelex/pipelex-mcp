@@ -944,7 +944,7 @@ describe("generateMthdsCode path submissions", () => {
       params: { argument: "files[0].path", reason: "not_readable_here" },
       location: { field: "files[0].path" },
     });
-    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/mcp");
+    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/code-mcp");
   });
 });
 
@@ -1036,7 +1036,7 @@ describe("generateMthdsCode write arm", () => {
       params: { argument: "output_dir", reason: "not_writable_here" },
       location: { field: "output_dir" },
     });
-    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/mcp");
+    expect(result.structuredContent.problem?.message).toContain("npx @pipelex/code-mcp");
   });
 
   it("refuses an absolute output_dir without calling the route", async () => {

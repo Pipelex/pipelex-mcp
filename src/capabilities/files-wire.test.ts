@@ -219,7 +219,7 @@ describe("the files list and a test upload on the wire", () => {
       },
       "/interview.m4a": {},
     });
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-audio-"));
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-audio-"));
     try {
       const recording = path.join(dir, "interview.m4a");
       await fs.writeFile(recording, "not really a recording");

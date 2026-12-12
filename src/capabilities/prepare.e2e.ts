@@ -40,7 +40,7 @@ let workingDir: string;
 let imagePath: string;
 
 beforeAll(async () => {
-  workingDir = await mkdtemp(path.join(tmpdir(), "pipelex-mcp-e2e-"));
+  workingDir = await mkdtemp(path.join(tmpdir(), "pipelex-code-mcp-e2e-"));
   imagePath = path.join(workingDir, "tiny.png");
   await writeFile(imagePath, Buffer.from(TINY_PNG_BASE64, "base64"));
 });

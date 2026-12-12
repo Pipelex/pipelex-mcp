@@ -487,7 +487,7 @@ export async function downloadMthdsArtifacts(
         {
           extra: {
             message:
-              "This deployment has no working directory to save files into, so nothing was saved. Use the local workshop server (npx @pipelex/mcp), which saves runs under the directory it was started in. On the hosted console, open the run on app.pipelex.com to download its files.",
+              "This deployment has no working directory to save files into, so nothing was saved. Use the local workshop server (npx @pipelex/code-mcp), which saves runs under the directory it was started in. On the hosted console, open the run on app.pipelex.com to download its files.",
           },
         },
       ),

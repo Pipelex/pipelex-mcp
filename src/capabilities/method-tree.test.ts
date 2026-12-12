@@ -27,7 +27,7 @@ describe("listFolderTree", () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-tree-")));
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-tree-")));
   });
 
   afterEach(async () => {
@@ -329,7 +329,9 @@ describe("listFolderTree", () => {
   });
 
   it("reads only the .gitignore files inside the folder, and roots the tree at it, not at a manifest above", async () => {
-    const outer = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-mcp-outer-")));
+    const outer = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), "pipelex-code-mcp-outer-")),
+    );
     try {
       await fs.writeFile(path.join(outer, ".gitignore"), "*\n");
       await fs.writeFile(path.join(outer, "METHODS.toml"), '[package]\nexclude = ["method/*"]\n');

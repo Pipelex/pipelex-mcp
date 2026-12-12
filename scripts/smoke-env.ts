@@ -47,7 +47,7 @@ export function smokeChildEnv(
 
 /** An empty home for the child, removed when the script exits. */
 export function emptySmokeHome(): string {
-  const home = mkdtempSync(path.join(os.tmpdir(), "pipelex-mcp-smoke-home-"));
+  const home = mkdtempSync(path.join(os.tmpdir(), "pipelex-code-mcp-smoke-home-"));
   process.on("exit", () => rmSync(home, { recursive: true, force: true }));
   return home;
 }
